@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}img{max-width:100%}</style>
+</head>
+<body>
+<title>Studio Bots DBot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky header + status banner, scrolling view, fixed bottom tab bar (phone-first).
+   Palette: blue-biased graphite neutrals, amber chrome accent, green/red reserved for gain/loss. */
+:root{
+  --bg:#0e1218; --surface:#151b24; --surface2:#1c2430; --line:#2a3442;
+  --fg:#e6ebf2; --muted:#8b97a8; --accent:#f2b544; --accent-ink:#1a1306;
+  --gain:#3ddc97; --loss:#ff6b6b; --warn:#f2b544; --info:#6aa9ff;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f3f5f8; --surface:#ffffff; --surface2:#eef1f6; --line:#d6dce6;
+    --fg:#141a24; --muted:#5b677a; --accent:#b97a00; --accent-ink:#ffffff;
+    --gain:#0f8a5a; --loss:#c93a3a; --warn:#b97a00; --info:#1d5fd1; color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f3f5f8; --surface:#ffffff; --surface2:#eef1f6; --line:#d6dce6;
+  --fg:#141a24; --muted:#5b677a; --accent:#b97a00; --accent-ink:#ffffff;
+  --gain:#0f8a5a; --loss:#c93a3a; --warn:#b97a00; --info:#1d5fd1; color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--font);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+#app{max-width:880px;margin:0 auto;padding-block:0 96px}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:18px;margin:4px 0 12px} h3{font-size:15px}
+p{margin:0 0 8px} .muted{color:var(--muted)} .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.gain{color:var(--gain)} .loss{color:var(--loss)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.brand b{font-size:16px;letter-spacing:-.01em} .brand span{color:var(--muted);font-size:12px;margin-left:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)} .dot.on{background:var(--gain)} .dot.err{background:var(--loss)}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--surface2);padding:9px 14px;border-radius:8px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--muted)} button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+button.go{background:var(--gain);color:#06210f;border-color:transparent;font-weight:600}
+button.bad{background:transparent;border-color:var(--loss);color:var(--loss)}
+button.kill{background:var(--loss);color:#fff;border-color:transparent;font-weight:700;letter-spacing:.02em;padding:8px 12px;min-height:36px;font-size:12px}
+button.sm{padding:6px 10px;min-height:32px;font-size:12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.banner{margin:10px 0 0;padding:8px 12px;border-radius:8px;font-weight:600;font-size:13px}
+.banner.real{background:var(--loss);color:#fff} .banner.sim{background:var(--surface2);border:1px dashed var(--info);color:var(--info)}
+.banner.warn{background:transparent;border:1px solid var(--warn);color:var(--warn);font-weight:500}
+main{padding-top:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card.k .lbl{color:var(--muted);font-size:12px;margin-bottom:4px} .card.k .val{font-size:22px;font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stack{display:flex;flex-direction:column;gap:12px}
+.sec{margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--muted);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line)} td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.running{color:var(--gain);border-color:var(--gain)} .pill.paused{color:var(--warn);border-color:var(--warn)}
+.pill.error,.pill.unsupported{color:var(--loss);border-color:var(--loss)} .pill.finished{color:var(--info);border-color:var(--info)}
+.bot h3{overflow-wrap:anywhere} .bot-h{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:10px 0;font-size:13px} dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .btns.sec2{padding-top:10px;border-top:1px solid var(--line)}
+.errbox{border:1px solid var(--loss);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.errbox code{font-family:var(--mono);font-size:12px}
+.empty{padding:22px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:40px}
+textarea{min-height:90px;font-family:var(--mono);font-size:12px}
+input[type=checkbox]{width:auto;min-height:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(5,1fr);padding:0 max(8px,env(safe-area-inset-left,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-right,0px))}
+nav.tabs button{border:0;background:transparent;border-radius:0;padding:10px 2px;min-height:52px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-current=page]{color:var(--accent)}
+#modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:0}
+#modal .sheet{background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:92%;overflow:auto;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+@media(min-width:700px){#modal{align-items:center}#modal .sheet{border-radius:16px}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;max-width:90%}
+.log{font-family:var(--mono);font-size:12px} .log .l{padding:5px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.log .l.error{color:var(--loss)} .log .l.warn{color:var(--warn)} .log .l.ok{color:var(--gain)}
+.log time{color:var(--muted);margin-right:8px}
+.note{font-size:12px;color:var(--muted)}
+svg.chart text{fill:var(--muted);font-size:10px;font-family:var(--mono)}
+@media (prefers-reduced-motion:no-preference){button{transition:border-color .15s,background .15s}}
+</style>
+
+<div id="app">
+  <header class="top" id="hdr"></header>
+  <main id="view"></main>
+</div>
+<nav class="tabs" id="tabs" aria-label="Navigation"></nav>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+/* ====================== utilitaires ====================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 2) => (n == null || !isFinite(n)) ? '–' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const sgn = n => (n > 0 ? '+' : '') + fmt(n);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const pad = n => String(n).padStart(2, '0');
+const dtime = t => { const d = new Date(t); return `${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const ddate = t => { const d = new Date(t); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) {} return k in mem ? mem[k] : d; },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} }
+};
+class SafetyError extends Error {}   // garde-fou : arrêt immédiat, jamais de nouvelle tentative
+
+const SYMBOLS = {
+  R_10:'Volatility 10 Index', R_25:'Volatility 25 Index', R_50:'Volatility 50 Index', R_75:'Volatility 75 Index', R_100:'Volatility 100 Index',
+  '1HZ10V':'Volatility 10 (1s) Index', '1HZ15V':'Volatility 15 (1s) Index', '1HZ25V':'Volatility 25 (1s) Index', '1HZ30V':'Volatility 30 (1s) Index',
+  '1HZ50V':'Volatility 50 (1s) Index', '1HZ75V':'Volatility 75 (1s) Index', '1HZ90V':'Volatility 90 (1s) Index', '1HZ100V':'Volatility 100 (1s) Index',
+  BOOM500:'Boom 500 Index', BOOM1000:'Boom 1000 Index', CRASH500:'Crash 500 Index', CRASH1000:'Crash 1000 Index', stpRNG:'Step Index'
+};
+const symLabel = s => SYMBOLS[s] ? `${SYMBOLS[s]} (${s})` : (s || '–');
+const TRADE_TYPES = {callput:'Rise/Fall', higherlower:'Higher/Lower', evenodd:'Even/Odd', overunder:'Over/Under', matchesdiffers:'Matches/Differs'};
+
+/* ====================== état ====================== */
+const S = {
+  tab: 'home',
+  bots: store.get('sb.bots', []),
+  trades: store.get('sb.trades', []),
+  settings: (() => { const o = Object.assign({mode:'sim', api:'new', appId:'', acctType:'demo', endpoint:'wss://ws.derivws.com/websockets/v3', simTickMs:1000, dailyLossLimit:0, remember:false}, store.get('sb.settings', {})); if (o.api === 'new' && o.appId === '1089') o.appId = ''; return o; })(),
+  journal: [],
+  broker: null,
+  conn: {state:'off', account:null, error:''},
+  runners: {},
+  open: {},
+  filters: {env:'all', from:'', to:'', bot:'all'},
+  parsed: new Map()
+};
+const saveBots = () => store.set('sb.bots', S.bots);
+const saveSettings = () => store.set('sb.settings', S.settings);
+const saveTrades = () => store.set('sb.trades', S.trades.slice(-3000));
+
+function jlog(botName, level, msg) {
+  S.journal.unshift({t: Date.now(), bot: botName || '', level, msg});
+  if (S.journal.length > 600) S.journal.length = 600;
+  scheduleRender();
+}
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3800);
+}
+
+/* ====================== analyse du XML DBot ====================== */
+function parseXml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Fichier XML invalide ou tronqué.');
+  const root = doc.documentElement;
+  if (root.localName !== 'xml') throw new Error("Ce fichier n'est pas un export Deriv Bot (balise <xml> attendue).");
+  const kids = el => Array.from(el.children);
+  const parseBlock = el => {
+    const n = {type: el.getAttribute('type'), id: el.getAttribute('id'), fields: {}, values: {}, stmts: {}, next: null, mut: {}, disabled: el.getAttribute('disabled') === 'true'};
+    for (const c of kids(el)) {
+      const ln = c.localName;
+      if (ln === 'field') n.fields[c.getAttribute('name')] = c.textContent;
+      else if (ln === 'mutation') { for (const a of Array.from(c.attributes)) n.mut[a.name] = a.value; }
+      else if (ln === 'value') {
+        const k = kids(c); const b = k.find(x => x.localName === 'block') || k.find(x => x.localName === 'shadow');
+        n.values[c.getAttribute('name')] = b ? parseBlock(b) : null;
+      } else if (ln === 'statement') { const b = kids(c).find(x => x.localName === 'block'); n.stmts[c.getAttribute('name')] = b ? parseBlock(b) : null; }
+      else if (ln === 'next') { const b = kids(c).find(x => x.localName === 'block'); n.next = b ? parseBlock(b) : null; }
+    }
+    return n;
+  };
+  return kids(root).filter(c => c.localName === 'block').map(parseBlock);
+}
+const SUP_VALUE = new Set(['math_number','math_number_positive','math_arithmetic','math_single','math_round','math_modulo','math_random_int',
+  'logic_compare','logic_operation','logic_negate','logic_boolean','logic_ternary','text','text_join','variables_get',
+  'total_profit','total_runs','balance','tick','last_digit','contract_check_result']);
+const SUP_STMT = new Set(['variables_set','math_change','controls_if','controls_repeat_ext','controls_whileUntil','controls_for','text_print','notify','purchase','trade_again','text_statement']);
+const SUP_DEF = new Set(['trade_definition_market','trade_definition_tradetype','trade_definition_contracttype','trade_definition_candleinterval','trade_definition_restartbuysell','trade_definition_restartonerror']);
+function walk(n, fn) {
+  for (; n; n = n.next) {
+    if (n.disabled) continue;
+    fn(n);
+    for (const v of Object.values(n.values)) if (v) walk1(v, fn);
+    for (const s of Object.values(n.stmts)) if (s) walk(s, fn);
+  }
+}
+function walk1(n, fn) { if (n.disabled) return; fn(n); for (const v of Object.values(n.values)) if (v) walk1(v, fn); for (const s of Object.values(n.stmts)) if (s) walk(s, fn); if (n.next) walk(n.next, fn); }
+
+function buildModel(xmlText) {
+  const tops = parseXml(xmlText).filter(b => !b.disabled);
+  const errors = [], unknown = {};
+  const addUnknown = (type, why) => { unknown[type] = unknown[type] || {n: 0, why}; unknown[type].n++; };
+  const def = tops.find(b => b.type === 'trade_definition');
+  const before = tops.find(b => b.type === 'before_purchase');
+  const after = tops.find(b => b.type === 'after_purchase');
+  for (const b of tops) if (!['trade_definition','before_purchase','after_purchase'].includes(b.type)) addUnknown(b.type, 'bloc de premier niveau (fonction, commentaire ou autre) non géré');
+  if (!def) errors.push('Bloc « 1. Trade parameters » introuvable.');
+  if (!before) errors.push('Bloc « 2. Purchase conditions » introuvable.');
+  if (!after) errors.push('Bloc « 4. Restart trading conditions » introuvable.');
+  if (before && !before.stmts.BEFOREPURCHASE_STACK) errors.push('La section « 2. Purchase conditions » est vide : le bot n’achèterait jamais.');
+  const m = {errors, unknown, meta: {}, init: null, tradeOptions: null, before: before ? before.stmts.BEFOREPURCHASE_STACK : null, after: after ? after.stmts.AFTERPURCHASE_STACK : null, flags: {}};
+  if (def) {
+    for (let d = def.stmts.TRADE_OPTIONS; d; d = d.next) {
+      if (!SUP_DEF.has(d.type)) { addUnknown(d.type, 'type de contrat/paramètre de trade non géré'); continue; }
+      const f = d.fields;
+      if (d.type === 'trade_definition_market') Object.assign(m.meta, {market: f.MARKET_LIST, submarket: f.SUBMARKET_LIST, symbol: f.SYMBOL_LIST});
+      if (d.type === 'trade_definition_tradetype') Object.assign(m.meta, {tradeTypeCat: f.TRADETYPECAT_LIST, tradeType: f.TRADETYPE_LIST});
+      if (d.type === 'trade_definition_contracttype') m.meta.contractType = f.TYPE_LIST;
+      if (d.type === 'trade_definition_candleinterval') m.meta.candle = f.CANDLEINTERVAL_LIST;
+      if (d.type === 'trade_definition_restartbuysell') m.flags.restartBuySell = f.TIME_MACHINE_ENABLED === 'TRUE';
+      if (d.type === 'trade_definition_restartonerror') m.flags.restartOnError = f.RESTARTONERROR === 'TRUE';
+    }
+    m.init = def.stmts.INITIALIZATION;
+    m.tradeOptions = def.stmts.SUBMARKET;
+    if (!m.tradeOptions || m.tradeOptions.type !== 'trade_definition_tradeoptions') errors.push('Bloc « Trade options » introuvable.');
+    else {
+      if (m.tradeOptions.mut.has_first_barrier === 'true' || m.tradeOptions.mut.has_second_barrier === 'true') addUnknown('barrière (Higher/Lower, Touch, Ends…)', 'barrières non gérées');
+      m.meta.duration = m.tradeOptions.values.DURATION && /^math_number/.test(m.tradeOptions.values.DURATION.type) ? Number(m.tradeOptions.values.DURATION.fields.NUM) : null;
+      m.meta.unit = m.tradeOptions.fields.DURATIONTYPE_LIST || 't';
+      m.hasPrediction = m.tradeOptions.mut.has_prediction === 'true';
+    }
+  }
+  const checkExpr = (root, ctx) => walk(root, n => {
+    if (n.type === 'trade_definition_tradeoptions') return;
+    const stmtOk = SUP_STMT.has(n.type), valOk = SUP_VALUE.has(n.type);
+    if (!stmtOk && !valOk) addUnknown(n.type, 'bloc non pris en charge par le moteur');
+    else if (n.type === 'purchase' && ctx !== 'before') addUnknown('purchase (hors conditions d’achat)', 'achat en dehors de la section 2');
+    else if (n.type === 'trade_again' && ctx !== 'after') addUnknown('trade_again (hors section 4)', 'Trade again en dehors de la section 4');
+  });
+  if (m.init) checkExpr(m.init, 'init');
+  if (m.before) checkExpr(m.before, 'before');
+  if (m.after) checkExpr(m.after, 'after');
+  if (m.tradeOptions) for (const v of Object.values(m.tradeOptions.values)) if (v) checkExpr(v, 'opts');
+  // paramètres éditables : constantes affectées dans « Run once at start »
+  m.params = [];
+  for (let n = m.init; n; n = n.next) if (n.type === 'variables_set' && n.values.VALUE && ['math_number','math_number_positive','text'].includes(n.values.VALUE.type)) {
+    const v = n.values.VALUE; m.params.push({name: n.fields.VAR, kind: v.type === 'text' ? 'text' : 'num', orig: v.type === 'text' ? v.fields.TEXT : Number(v.fields.NUM)});
+  }
+  const names = []; if (m.init) walk(m.init, n => { if (n.type === 'variables_set') names.push(n.fields.VAR); });
+  m.martingale = names.some(x => /martingale|multiplier|multiplicateur/i.test(x));
+  m.supported = errors.length === 0 && Object.keys(unknown).length === 0;
+  return m;
+}
+const modelOf = bot => {
+  if (!S.parsed.has(bot.id)) { try { S.parsed.set(bot.id, buildModel(bot.xml)); } catch (e) { S.parsed.set(bot.id, {errors: [e.message], unknown: {}, meta: {}, params: [], supported: false}); } }
+  return S.parsed.get(bot.id);
+};
+
+/* ====================== interpréteur ====================== */
+const num = v => { if (typeof v === 'number' && isFinite(v)) return v; if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v); throw new Error(`Valeur numérique attendue, reçu « ${v} »`); };
+const txtOf = v => typeof v === 'number' ? String(Math.round(v * 1e8) / 1e8) : typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v ?? '');
+const truthy = v => v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && v !== '' && v !== 'false');
+function ev(n, c) {
+  if (!n) throw new Error('Un bloc a une entrée vide : le bot est incomplet.');
+  if (++c.steps > 400000) throw new Error('Trop d’opérations dans une seule étape (boucle infinie ?)');
+  const F = n.fields, V = n.values;
+  switch (n.type) {
+    case 'math_number': case 'math_number_positive': return num(String(F.NUM).trim());
+    case 'text': return F.TEXT ?? '';
+    case 'logic_boolean': return F.BOOL === 'TRUE';
+    case 'variables_get': { const k = F.VAR; if (!(k in c.vars)) throw new Error(`Variable « ${k} » lue avant d'avoir reçu une valeur`); return c.vars[k]; }
+    case 'math_arithmetic': {
+      const a = num(ev(V.A, c)), b = num(ev(V.B, c));
+      switch (F.OP) { case 'ADD': return a + b; case 'MINUS': return a - b; case 'MULTIPLY': return a * b;
+        case 'DIVIDE': if (b === 0) throw new Error('Division par zéro'); return a / b; case 'POWER': return Math.pow(a, b); }
+      throw new Error('Opération inconnue ' + F.OP);
+    }
+    case 'math_single': { const a = num(ev(V.NUM, c));
+      switch (F.OP) { case 'ROOT': if (a < 0) throw new Error('Racine d’un nombre négatif'); return Math.sqrt(a); case 'ABS': return Math.abs(a); case 'NEG': return -a;
+        case 'LN': return Math.log(a); case 'LOG10': return Math.log10(a); case 'EXP': return Math.exp(a); case 'POW10': return Math.pow(10, a); }
+      throw new Error('Opération inconnue ' + F.OP); }
+    case 'math_round': { const a = num(ev(V.NUM, c)); return F.OP === 'ROUNDUP' ? Math.ceil(a) : F.OP === 'ROUNDDOWN' ? Math.floor(a) : Math.round(a); }
+    case 'math_modulo': { const a = num(ev(V.DIVIDEND, c)), b = num(ev(V.DIVISOR, c)); if (b === 0) throw new Error('Modulo par zéro'); return a % b; }
+    case 'math_random_int': { let a = Math.trunc(num(ev(V.FROM, c))), b = Math.trunc(num(ev(V.TO, c))); if (a > b) [a, b] = [b, a]; return a + Math.floor(Math.random() * (b - a + 1)); }
+    case 'logic_compare': { const a = ev(V.A, c), b = ev(V.B, c);
+      switch (F.OP) { case 'EQ': return a == b; case 'NEQ': return a != b; case 'LT': return num(a) < num(b); case 'LTE': return num(a) <= num(b); case 'GT': return num(a) > num(b); case 'GTE': return num(a) >= num(b); }
+      throw new Error('Comparaison inconnue ' + F.OP); }
+    case 'logic_operation': { const a = truthy(ev(V.A, c)); return F.OP === 'AND' ? (a && truthy(ev(V.B, c))) : (a || truthy(ev(V.B, c))); }
+    case 'logic_negate': return !truthy(ev(V.BOOL, c));
+    case 'logic_ternary': return truthy(ev(V.IF, c)) ? ev(V.THEN, c) : ev(V.ELSE, c);
+    case 'text_join': { let s = ''; for (let i = 0; i < Number(n.mut.items || 2); i++) s += V['ADD' + i] ? txtOf(ev(V['ADD' + i], c)) : ''; return s; }
+    case 'total_profit': return round2(c.run.profit);
+    case 'total_runs': return c.run.runs;
+    case 'balance': { const a = S.conn.account; if (!a) throw new Error('Pas de compte connecté'); return F.BALANCE_TYPE === 'STR' ? `${fmt(a.balance)} ${a.currency}` : a.balance; }
+    case 'tick': if (!c.lastTick) throw new Error('Aucun tick reçu'); return c.lastTick.quote;
+    case 'last_digit': { if (!c.lastTick) throw new Error('Aucun tick reçu'); const s = Number(c.lastTick.quote).toFixed(c.lastTick.pip_size ?? 2); return Number(s[s.length - 1]); }
+    case 'contract_check_result': return c.lastResult === String(F.CHECK_RESULT).toLowerCase();
+  }
+  throw new Error(`Bloc « ${n.type} » non pris en charge`);
+}
+const isConst = n => n && ['math_number', 'math_number_positive', 'text'].includes(n.type);
+function exec(n, c) {
+  for (; n && !c.halt; n = n.next) {
+    if (n.disabled) continue;
+    if (++c.steps > 400000) throw new Error('Trop d’opérations dans une seule étape (boucle infinie ?)');
+    const F = n.fields, V = n.values;
+    switch (n.type) {
+      case 'variables_set': {
+        let val = ev(V.VALUE, c);
+        if (c.inInit && Object.prototype.hasOwnProperty.call(c.overrides, F.VAR) && isConst(V.VALUE)) val = c.overrides[F.VAR];
+        c.vars[F.VAR] = val; break; }
+      case 'math_change': { const k = F.VAR; if (!(k in c.vars)) throw new Error(`Variable « ${k} » modifiée avant d'avoir reçu une valeur`); c.vars[k] = num(c.vars[k]) + num(ev(V.DELTA, c)); break; }
+      case 'controls_if': {
+        let done = false;
+        for (let i = 0; i <= Number(n.mut.elseif || 0); i++) if (V['IF' + i] && truthy(ev(V['IF' + i], c))) { exec(n.stmts['DO' + i], c); done = true; break; }
+        if (!done && n.mut.else === '1') exec(n.stmts.ELSE, c);
+        break; }
+      case 'controls_repeat_ext': { const t = Math.min(10000, Math.trunc(num(ev(V.TIMES, c)))); for (let i = 0; i < t && !c.halt; i++) exec(n.stmts.DO, c); break; }
+      case 'controls_whileUntil': { for (let i = 0; i < 10000 && !c.halt; i++) { const b = truthy(ev(V.BOOL, c)); if (F.MODE === 'UNTIL' ? b : !b) break; exec(n.stmts.DO, c); } break; }
+      case 'controls_for': { const k = F.VAR; const a = num(ev(V.FROM, c)), b = num(ev(V.TO, c)); const by = Math.abs(num(ev(V.BY, c))) || 1;
+        let cnt = 0; for (let i = a; (a <= b ? i <= b : i >= b) && cnt++ < 10000 && !c.halt; i += a <= b ? by : -by) { c.vars[k] = i; exec(n.stmts.DO, c); } break; }
+      case 'text_join': { // forme « Set variable to create text with » (instruction)
+        if (!F.VARIABLE) throw new Error('Bloc « text_join » en position d’instruction sans variable');
+        let out = ''; for (let k = n.stmts.STACK; k; k = k.next) if (k.type === 'text_statement' && !k.disabled) out += k.values.TEXT ? txtOf(ev(k.values.TEXT, c)) : '';
+        c.vars[F.VARIABLE] = out; break; }
+      case 'text_print': { const s = txtOf(ev(V.TEXT, c)); c.lastPrint = s; jlog(c.name, 'info', s); break; }
+      case 'notify': { const msg = txtOf(ev(V.MESSAGE, c)); jlog(c.name, 'warn', msg); toast(msg); break; }
+      case 'purchase': if (!c.canPurchase) throw new Error('« Purchase » utilisé hors des conditions d’achat'); c.purchase = F.PURCHASE_LIST; c.halt = true; break;
+      case 'trade_again': c.tradeAgain = true; c.halt = true; break;
+      default: throw new Error(`Bloc « ${n.type} » non pris en charge`);
+    }
+  }
+}
+
+/* ====================== courtiers : Deriv (réel/démo) et simulation ====================== */
+class DerivBroker {
+  constructor(s) { this.s = s; this.pending = new Map(); this.rid = 0; this.tickFeeds = {}; this.account = null; }
+  send(req, stream) {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== 1) return reject(new Error('Connexion Deriv fermée'));
+      const id = ++this.rid; this.pending.set(id, {resolve, reject, stream, done: false});
+      this.ws.send(JSON.stringify(Object.assign({}, req, {req_id: id})));
+    });
+  }
+  async getUrl(token) {
+    const app = String(this.s.appId || '').trim(); if (!app) throw new Error('Renseignez l’App ID créé sur developers.deriv.com.');
+    const H = {'Authorization': 'Bearer ' + token, 'Deriv-App-ID': app};
+    const base = 'https://api.derivws.com/trading/v1/options/accounts';
+    let r, j;
+    try { r = await fetch(base, {headers: H}); j = await r.json().catch(() => ({})); }
+    catch (e) { throw new Error('Appel à api.derivws.com bloqué (réseau, VPN ou règle CORS du navigateur) : ' + e.message); }
+    if (!r.ok) throw new Error('Deriv refuse le jeton ou l’App ID (' + r.status + ') ' + ((j.errors && j.errors[0] && j.errors[0].message) || (j.error && j.error.message) || ''));
+    const list = (j.data || []).filter(a => a.status !== 'inactive');
+    const want = this.s.acctType === 'real' ? 'real' : 'demo';
+    const acc = list.find(a => a.account_type === want);
+    if (!acc) throw new Error(`Aucun compte ${want === 'real' ? 'réel' : 'démo'} actif trouvé pour ce jeton.`);
+    this.account = {loginid: acc.account_id, kind: acc.account_type === 'real' ? 'real' : 'demo', currency: acc.currency, balance: Number(acc.balance)};
+    let r2, j2;
+    try { r2 = await fetch(base + '/' + encodeURIComponent(acc.account_id) + '/otp', {method: 'POST', headers: H}); j2 = await r2.json().catch(() => ({})); }
+    catch (e) { throw new Error('Obtention du code OTP impossible : ' + e.message); }
+    const url = j2.data && j2.data.url;
+    if (!r2.ok || !url) throw new Error('OTP refusé (' + r2.status + ') ' + ((j2.errors && j2.errors[0] && j2.errors[0].message) || ''));
+    return url;
+  }
+  async connect(token) {
+    const neu = this.s.api !== 'legacy';
+    const url = neu ? await this.getUrl(token) : `${this.s.endpoint}?app_id=${encodeURIComponent(this.s.appId)}&l=FR`;
+    return new Promise((resolve, reject) => {
+      let ws; try { ws = new WebSocket(url); } catch (e) { return reject(new Error('Impossible d’ouvrir la connexion : ' + e.message)); }
+      this.ws = ws; let opened = false;
+      const t = setTimeout(() => { if (!opened) { try { ws.close(); } catch (e) {} reject(new Error('Délai dépassé : Deriv ne répond pas (réseau, pare-feu ou App ID).')); } }, 15000);
+      ws.onopen = async () => {
+        opened = true; clearTimeout(t);
+        try {
+          if (!neu) { const a = (await this.send({authorize: token})).authorize;
+            this.account = {loginid: a.loginid, kind: a.is_virtual ? 'demo' : 'real', currency: a.currency, balance: Number(a.balance), email: a.email}; }
+          this.send({balance: 1, subscribe: 1}, m => { if (m.balance) { this.account.balance = Number(m.balance.balance); this.onBalance && this.onBalance(this.account.balance); } }).catch(e => jlog('Deriv', 'warn', 'Solde : ' + e.message));
+          this.ping = setInterval(() => { try { this.ws.send(JSON.stringify({ping: 1})); } catch (e) {} }, 25000);
+          resolve(this.account);
+        } catch (e) { try { ws.close(); } catch (x) {} reject(e); }
+      };
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        const p = this.pending.get(m.req_id); if (!p) return;
+        if (m.subscription && m.subscription.id) p.subId = m.subscription.id;
+        if (m.error) { if (!p.done) { p.done = true; p.reject(new Error(m.error.message || m.error.code)); this.pending.delete(m.req_id); } else jlog('Deriv', 'warn', 'Erreur flux : ' + (m.error.message || m.error.code)); return; }
+        if (!p.done) { p.done = true; p.resolve(m); }
+        if (p.stream) p.stream(m); else this.pending.delete(m.req_id);
+      };
+      ws.onerror = () => { if (!opened) { clearTimeout(t); reject(new Error('Connexion refusée. Vérifiez l’App ID, le réseau et l’adresse du serveur.')); } };
+      ws.onclose = () => { clearInterval(this.ping); if (opened) this.onClose && this.onClose(); };
+    });
+  }
+  disconnect() { clearInterval(this.ping); this.onClose = null; try { this.ws && this.ws.close(); } catch (e) {} }
+  subscribeTicks(symbol, cb) {
+    let f = this.tickFeeds[symbol];
+    if (!f) {
+      f = this.tickFeeds[symbol] = {subs: new Set(), rid: null};
+      const id = this.rid + 1;
+      f.rid = id;
+      this.send({ticks: symbol, subscribe: 1}, m => { if (m.tick) f.subs.forEach(fn => fn({symbol, quote: Number(m.tick.quote), epoch: m.tick.epoch, pip_size: m.tick.pip_size})); }).catch(e => { jlog('Deriv', 'error', `Ticks ${symbol} : ${e.message}`); f.subs.forEach(fn => fn({error: e.message})); });
+    }
+    f.subs.add(cb);
+    return () => { f.subs.delete(cb); if (!f.subs.size) { const p = this.pending.get(f.rid); if (p && p.subId) this.send({forget: p.subId}).catch(() => {}); this.pending.delete(f.rid); delete this.tickFeeds[symbol]; } };
+  }
+  async buy(o) {
+    let r;
+    if (this.s.api === 'legacy') {
+      const parameters = {amount: o.amount, basis: 'stake', contract_type: o.type, currency: o.currency, duration: o.duration, duration_unit: o.unit, symbol: o.symbol};
+      if (o.prediction != null) parameters.barrier = String(o.prediction);
+      r = (await this.send({buy: 1, price: o.amount, parameters})).buy;
+    } else {
+      const q = {proposal: 1, underlying_symbol: o.symbol, contract_type: o.type, currency: o.currency, duration: o.duration, duration_unit: o.unit, amount: o.amount, basis: 'stake'};
+      if (o.prediction != null) q.barrier = String(o.prediction);
+      const pr = (await this.send(q)).proposal; if (!pr || !pr.id) throw new Error('Proposition Deriv invalide');
+      const ask = Number(pr.ask_price);
+      if (ask > o.amount * 1.02 + 0.01) throw new SafetyError(`Prix demandé (${ask}) supérieur à la mise (${o.amount})`);
+      r = (await this.send({buy: pr.id, price: ask})).buy;
+    }
+    return {contract_id: r.contract_id, buy_price: Number(r.buy_price)};
+  }
+  watchContract(id, cb) {
+    let rid = null, dead = false;
+    this.send({proposal_open_contract: 1, contract_id: id, subscribe: 1}, m => {
+      const p = m.proposal_open_contract; if (!p || dead) return; rid = m.req_id;
+      cb({is_sold: !!p.is_sold, profit: Number(p.profit), status: p.status, sell_price: Number(p.sell_price), buy_price: Number(p.buy_price), entry: p.entry_tick != null ? p.entry_tick : p.entry_spot, exit: p.exit_tick != null ? p.exit_tick : p.exit_spot});
+    }).catch(e => jlog('Deriv', 'error', 'Suivi du contrat ' + id + ' : ' + e.message));
+    return () => { dead = true; const p = this.pending.get(rid); if (p && p.subId) this.send({forget: p.subId}).catch(() => {}); if (rid) this.pending.delete(rid); };
+  }
+}
+
+class SimBroker {
+  constructor(s) { this.tickMs = Math.max(50, Number(s.simTickMs) || 1000); this.feeds = {}; this.contracts = []; this.account = null; this.watchers = {}; this.cid = 1000; }
+  async connect() { this.account = {loginid: 'SIMULATION', kind: 'sim', currency: 'USD', balance: 10000}; return this.account; }
+  disconnect() { Object.values(this.feeds).forEach(f => clearInterval(f.timer)); this.feeds = {}; }
+  subscribeTicks(symbol, cb) {
+    let f = this.feeds[symbol];
+    if (!f) {
+      f = this.feeds[symbol] = {subs: new Set(), price: 1000 + Math.random() * 8000, epoch: Math.floor(Date.now() / 1000)};
+      const vol = (/(\d+)/.exec(symbol) || [0, 10])[1] / 100 * 0.0006;
+      f.timer = setInterval(() => {
+        const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+        f.price *= Math.exp(vol * g); f.epoch++;
+        const tick = {symbol, quote: Number(f.price.toFixed(2)), epoch: f.epoch, pip_size: 2};
+        this.onTick(symbol, tick); f.subs.forEach(fn => fn(tick));
+      }, this.tickMs);
+    }
+    f.subs.add(cb);
+    return () => { f.subs.delete(cb); };
+  }
+  onTick(symbol, tick) {
+    this.contracts = this.contracts.filter(x => !x.sold);
+    for (const k of this.contracts.filter(x => x.symbol === symbol && !x.sold)) {
+      if (k.entry == null) { k.entry = tick.quote; continue; }
+      if (++k.seen >= k.n) this.settle(k, tick.quote);
+    }
+  }
+  winProb(type, pred) {
+    switch (type) { case 'CALL': case 'PUT': case 'DIGITEVEN': case 'DIGITODD': return .5; case 'DIGITOVER': return (9 - pred) / 10; case 'DIGITUNDER': return pred / 10; case 'DIGITMATCH': return .1; case 'DIGITDIFF': return .9; }
+    return null;
+  }
+  async buy(o) {
+    if (o.unit !== 't' && o.unit !== 's' && o.unit !== 'm') throw new Error('Simulation : durées en ticks, secondes ou minutes seulement');
+    const p = this.winProb(o.type, o.prediction); if (p == null || p <= 0 || p >= 1) throw new Error(`Simulation : contrat ${o.type} non géré`);
+    if (o.amount > this.account.balance) throw new Error('Solde insuffisant');
+    const k = {id: ++this.cid, symbol: o.symbol, type: o.type, amount: o.amount, pred: o.prediction, p, entry: null, seen: 0, n: o.unit === 't' ? o.duration : o.unit === 's' ? o.duration : o.duration * 60, sold: false};
+    this.contracts.push(k); this.account.balance = round2(this.account.balance - o.amount); this.onBalance && this.onBalance(this.account.balance);
+    return {contract_id: k.id, buy_price: o.amount};
+  }
+  settle(k, exit) {
+    k.sold = true; const d = Math.round(Math.abs(exit * 100)) % 10; let win;
+    switch (k.type) { case 'CALL': win = exit > k.entry; break; case 'PUT': win = exit < k.entry; break; case 'DIGITEVEN': win = d % 2 === 0; break; case 'DIGITODD': win = d % 2 === 1; break;
+      case 'DIGITOVER': win = d > k.pred; break; case 'DIGITUNDER': win = d < k.pred; break; case 'DIGITMATCH': win = d === k.pred; break; case 'DIGITDIFF': win = d !== k.pred; break; }
+    const profit = win ? round2(k.amount * (0.95 / k.p - 1)) : -k.amount;
+    this.account.balance = round2(this.account.balance + k.amount + profit); this.onBalance && this.onBalance(this.account.balance);
+    const w = this.watchers[k.id]; if (w) w({is_sold: true, profit, status: win ? 'won' : 'lost', sell_price: round2(k.amount + profit), buy_price: k.amount, entry: k.entry, exit});
+  }
+  watchContract(id, cb) { this.watchers[id] = cb; cb({is_sold: false, profit: 0, status: 'open'}); return () => { delete this.watchers[id]; }; }
+}
+
+/* ====================== exécution d'un bot ====================== */
+const isRealOk = bot => bot.cfg.env === 'real';
+const OPPOSITE = {CALL: 'PUT', PUT: 'CALL', DIGITEVEN: 'DIGITODD', DIGITODD: 'DIGITEVEN', DIGITOVER: 'DIGITUNDER', DIGITUNDER: 'DIGITOVER', DIGITMATCH: 'DIGITDIFF', DIGITDIFF: 'DIGITMATCH'};
+function todayPL(kind) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  return round2(S.trades.filter(t => t.env === kind && t.t >= d.getTime()).reduce((a, t) => a + t.profit, 0));
+}
+class Runner {
+  constructor(bot) {
+    this.bot = bot; this.m = modelOf(bot); this.status = 'stopped'; this.phase = 'idle'; this.msg = '';
+    this.ctx = {name: bot.name, vars: {}, run: {profit: 0, runs: 0, wins: 0, losses: 0, consec: 0}, steps: 0, overrides: {}, halt: false, canPurchase: false, lastTick: null, lastResult: null};
+    this.busy = false; this.errStreak = 0; this.contracts = []; this.unCs = {}; this.cycle = [];
+  }
+  get contract() { return this.contracts.length ? this.contracts[0] : null; }
+  log(level, msg) { jlog(this.bot.name, level, msg); }
+  get run() { return this.ctx.run; }
+  start() {
+    const b = this.bot, c = this.ctx, a = S.conn.account;
+    if (!a) throw new SafetyError('Connectez-vous d’abord (onglet Connexion).');
+    if (!this.m.supported) throw new SafetyError('Ce bot contient des blocs non pris en charge : il ne peut pas être lancé.');
+    if (a.kind === 'real' && !isRealOk(b)) throw new SafetyError('Compte RÉEL connecté : ce bot n’est pas autorisé à trader en réel (réglage « Configurer »).');
+    if (S.settings.dailyLossLimit > 0 && todayPL(a.kind) <= -S.settings.dailyLossLimit) throw new SafetyError('Limite de perte quotidienne déjà atteinte.');
+    c.vars = {}; c.run = {profit: 0, runs: 0, wins: 0, losses: 0, consec: 0}; c.steps = 0; c.halt = false; c.lastResult = null; c.lastTick = null;
+    c.overrides = Object.assign({}, b.cfg.overrides || {}); c.name = b.name;
+    this.acct = a;
+    this.status = 'running'; this.phase = 'before'; this.msg = ''; this.busy = false; this.errStreak = 0;
+    try { c.inInit = true; exec(this.m.init, c); c.inInit = false; }
+    catch (e) { this.fail(e); return; }
+    this.symbol = b.cfg.symbolOverride || this.m.meta.symbol;
+    this.unTick = S.broker.subscribeTicks(this.symbol, t => this.onTick(t));
+    this.log('ok', `Démarré sur ${a.kind === 'real' ? 'compte RÉEL' : a.kind === 'demo' ? 'compte démo' : 'simulation'} (${a.loginid}) — ${symLabel(this.symbol)}`);
+    scheduleRender();
+  }
+  detach() { if (this.unTick) { this.unTick(); this.unTick = null; } }
+  stop(reason, st = 'stopped') { if (this.status === 'stopped' || this.status === 'finished' || this.status === 'error') return; this.detach(); this.status = st; this.msg = reason || ''; this.log(st === 'finished' ? 'ok' : 'warn', (st === 'finished' ? 'Terminé : ' : 'Arrêté : ') + (reason || 'demande de l’utilisateur') + (this.contract ? ' (le contrat en cours reste suivi jusqu’à son terme)' : '')); scheduleRender(); }
+  fail(e) { this.detach(); this.status = 'error'; this.msg = e.message; this.log('error', 'ERREUR : ' + e.message + (this.contract ? ' — contrat en cours à vérifier dans Deriv' : '')); scheduleRender(); }
+  pause() { if (this.status === 'running') { this.status = 'paused'; this.log('warn', 'En pause (le contrat en cours se termine normalement)'); scheduleRender(); } }
+  resume() { if (this.status === 'paused') { this.status = 'running'; this.log('ok', 'Repris'); scheduleRender(); } }
+  evalOptions() {
+    const n = this.m.tradeOptions, c = this.ctx, o = {};
+    const dov = this.bot.cfg.durOverride;
+    o.duration = dov ? Number(dov.n) : num(ev(n.values.DURATION, c)); o.unit = dov ? dov.unit : (n.fields.DURATIONTYPE_LIST || 't');
+    o.amount = round2(num(ev(n.values.AMOUNT, c)));
+    if (n.mut.has_prediction === 'true') o.prediction = Math.trunc(num(ev(n.values.PREDICTION, c)));
+    return o;
+  }
+  onTick(t) {
+    if (t.error) { return this.fail(new Error('Flux de ticks interrompu : ' + t.error)); }
+    this.ctx.lastTick = t;
+    if (this.status !== 'running' || this.phase !== 'before' || this.busy) return;
+    const c = this.ctx;
+    try {
+      c.steps = 0; const o = this.evalOptions();
+      c.purchase = null; c.halt = false; c.canPurchase = true;
+      exec(this.m.before, c); c.canPurchase = false; c.halt = false;
+      if (c.purchase) this.buy(c.purchase, o);
+    } catch (e) { c.canPurchase = false; c.halt = false; this.fail(e); }
+  }
+  async buy(type, o) {
+    const cfg = this.bot.cfg, a = S.conn.account; this.busy = true; this.phase = 'buying';
+    try {
+      if (!isFinite(o.amount) || o.amount <= 0) throw new SafetyError(`Mise invalide (${o.amount}).`);
+      if (cfg.maxStake > 0 && o.amount > cfg.maxStake) throw new SafetyError(`Mise ${fmt(o.amount)} au-dessus du plafond de ${fmt(cfg.maxStake)} : le bot est arrêté (la logique n’est pas modifiée).`);
+      const pair = type === 'PAIR'; if (pair) type = 'CALL';
+      const opp = pair ? 'PUT' : cfg.hedge ? OPPOSITE[type] : null;
+      if (cfg.hedge && !opp) throw new SafetyError(`Mode « 2 positions » : pas de position opposée pour ${type} (types gérés : CALL/PUT, EVEN/ODD, OVER/UNDER, MATCH/DIFF).`);
+      const need = o.amount * (opp ? 2 : 1);
+      if (a.balance < need) throw new SafetyError(`Solde insuffisant (${fmt(a.balance)} < ${fmt(need)} nécessaires).`);
+      if (cfg.maxTrades > 0 && this.run.runs >= cfg.maxTrades) throw new SafetyError('Nombre maximal de transactions atteint.');
+      if (S.settings.dailyLossLimit > 0 && todayPL(a.kind) <= -S.settings.dailyLossLimit) throw new SafetyError('Limite de perte quotidienne atteinte.');
+      if (a.kind === 'real' && !isRealOk(this.bot)) throw new SafetyError('Ce bot n’est pas autorisé à trader en réel.');
+      if (this.status !== 'running') { this.busy = false; this.phase = 'before'; return; }
+      this.contracts = []; this.cycle = [];
+      const legs = opp ? [type, opp] : [type];
+      for (let i = 0; i < legs.length; i++) {
+        let r;
+        try { r = await S.broker.buy({symbol: this.symbol, type: legs[i], amount: o.amount, duration: o.duration, unit: o.unit, prediction: o.prediction, currency: a.currency}); }
+        catch (e) {
+          if (i === 0) throw e;
+          this.log('warn', `2e position ${legs[i]} refusée (${e.message}) : le bot continue avec une seule position.`); break;
+        }
+        const k = {id: r.contract_id, type: legs[i], stake: o.amount, symbol: this.symbol, t: Date.now()};
+        this.contracts.push(k);
+        S.open[k.id] = {botId: this.bot.id, bot: this.bot.name, symbol: this.symbol, type: k.type, stake: o.amount, profit: null, t: Date.now()};
+        this.log('info', `Achat ${k.type} ${fmt(o.amount)} ${a.currency} #${k.id}${legs.length > 1 ? ` (position ${i + 1}/${legs.length})` : ''}`);
+        this.unCs[k.id] = S.broker.watchContract(k.id, u => this.onContract(k, u));
+      }
+      this.errStreak = 0; this.phase = 'open';
+      scheduleRender();
+    } catch (e) {
+      this.busy = false;
+      if (e instanceof SafetyError) { this.phase = 'before'; this.stop(e.message, 'error'); this.status = 'error'; this.msg = e.message; return; }
+      this.errStreak++;
+      if (this.m.flags.restartOnError && this.errStreak <= 3) { this.log('warn', `Achat refusé (${e.message}) — nouvelle tentative au prochain tick (${this.errStreak}/3)`); this.phase = 'before'; }
+      else { this.phase = 'before'; this.fail(new Error('Achat refusé : ' + e.message)); }
+    }
+  }
+  onContract(k, u) {
+    if (!this.contracts.includes(k)) return;
+    if (S.open[k.id]) { S.open[k.id].profit = u.profit; scheduleRender(); }
+    if (!u.is_sold) return;
+    if (this.unCs[k.id]) { this.unCs[k.id](); delete this.unCs[k.id]; }
+    delete S.open[k.id];
+    const a = this.acct || S.conn.account, lp = round2(u.profit);
+    S.trades.push({id: k.id, t: Date.now(), botId: this.bot.id, bot: this.bot.name, symbol: k.symbol, type: k.type, stake: k.stake, payout: u.sell_price, profit: lp, result: lp > 0 ? 'win' : 'loss', env: a.kind, acct: a.loginid}); saveTrades();
+    this.cycle.push(lp); this.contracts = this.contracts.filter(x => x !== k);
+    if (this.contracts.length) { this.log(lp > 0 ? 'ok' : 'error', `Position #${k.id} ${k.type} ${lp > 0 ? 'gagnée' : 'perdue'} ${sgn(lp)} — en attente de l’autre position`); scheduleRender(); return; }
+    this.busy = false;
+    const profit = round2(this.cycle.reduce((x, y) => x + y, 0)), win = profit > 0; this.cycle = [];
+    const r = this.run; r.runs++; r.profit = round2(r.profit + profit); if (win) { r.wins++; r.consec = 0; } else { r.losses++; r.consec++; }
+    this.ctx.lastResult = win ? 'win' : 'loss';
+    this.log(win ? 'ok' : 'error', `Contrat #${k.id} ${win ? 'GAGNÉ' : 'PERDU'} ${sgn(profit)} ${a.currency} (session ${sgn(r.profit)})`);
+    // garde-fou global quotidien
+    if (S.settings.dailyLossLimit > 0 && todayPL(a.kind) <= -S.settings.dailyLossLimit) { stopAll('Limite de perte quotidienne atteinte', true); return; }
+    if (!S.conn.account) { scheduleRender(); return; }
+    if (this.status !== 'running' && this.status !== 'paused') { scheduleRender(); return; }
+    this.phase = 'after';
+    const c = this.ctx;
+    try { c.tradeAgain = false; c.lastPrint = ''; c.halt = false; c.canPurchase = false; c.steps = 0; exec(this.m.after, c); c.halt = false; }
+    catch (e) { this.fail(e); return; }
+    const cfg = this.bot.cfg;
+    const lim = (cfg.maxTrades > 0 && r.runs >= cfg.maxTrades && 'Nombre maximal de transactions atteint')
+      || (cfg.maxLoss > 0 && r.profit <= -cfg.maxLoss && `Perte maximale du bot atteinte (${fmt(r.profit)})`)
+      || (cfg.target > 0 && r.profit >= cfg.target && `Objectif de gains atteint (${sgn(r.profit)})`)
+      || (cfg.maxConsec > 0 && r.consec >= cfg.maxConsec && `${r.consec} pertes consécutives`);
+    if (lim) { this.stop(lim, 'finished'); return; }
+    if (c.tradeAgain) this.phase = 'before'; else this.stop(c.lastPrint || 'Fin de la logique du bot (pas de « Trade again »)', 'finished');
+    scheduleRender();
+  }
+}
+function stopAll(reason, silent) {
+  let n = 0;
+  Object.values(S.runners).forEach(r => { if (r.status === 'running' || r.status === 'paused') { n++; r.stop(reason, 'stopped'); } });
+  jlog('', 'error', `${reason} — ${n} bot(s) arrêté(s)`);
+  if (!silent) toast(`${reason} — ${n} bot(s) arrêté(s)`);
+  scheduleRender();
+}
+const runnerOf = bot => S.runners[bot.id] || (S.runners[bot.id] = new Runner(bot));
+
+/* ====================== connexion ====================== */
+async function doConnect(token) {
+  const st = S.settings; S.conn = {state: 'connecting', account: null, error: ''}; render();
+  try {
+    const b = st.mode === 'sim' ? new SimBroker(st) : new DerivBroker(st);
+    const acc = await b.connect(token);
+    b.onBalance = v => { acc.balance = v; scheduleRender(); };
+    b.onClose = () => { S.conn = {state: 'off', account: null, error: 'Connexion perdue'}; jlog('', 'error', 'Connexion à Deriv perdue'); stopAll('Connexion perdue : contrats éventuellement ouverts à vérifier dans Deriv', true); render(); };
+    S.broker = b; S.conn = {state: 'on', account: acc, error: ''};
+    jlog('', 'ok', `Connecté : ${acc.loginid} (${acc.kind === 'real' ? 'RÉEL' : acc.kind === 'demo' ? 'démo' : 'simulation'}) — ${fmt(acc.balance)} ${acc.currency}`);
+    if (st.mode === 'deriv') { if (st.remember) store.set('sb.token', token); else store.del('sb.token'); }
+  } catch (e) { S.conn = {state: 'off', account: null, error: e.message}; jlog('', 'error', 'Connexion échouée : ' + e.message); }
+  render();
+}
+function doDisconnect() {
+  stopAll('Déconnexion', true);
+  if (S.broker) S.broker.disconnect(); S.broker = null; S.conn = {state: 'off', account: null, error: ''}; S.runners = {}; S.open = {}; render();
+}
+
+/* ====================== import / bibliothèque ====================== */
+function addBot(xmlText, name) {
+  let m; try { m = buildModel(xmlText); } catch (e) { jlog('', 'error', `Import « ${name} » : ${e.message}`); toast(`Import impossible : ${e.message}`); return null; }
+  const bot = {id: uid(), name: name || 'Bot', desc: '', xml: xmlText, importedAt: Date.now(),
+    cfg: {env: 'safe', hedge: false, capital: 0, maxStake: 0, maxTrades: 0, maxLoss: 0, target: 0, maxConsec: 0, symbolOverride: '', durOverride: null, overrides: {}}};
+  S.bots.push(bot); S.parsed.set(bot.id, m); saveBots();
+  const nU = Object.keys(m.unknown).length + m.errors.length;
+  jlog('', nU ? 'warn' : 'ok', `Bot « ${bot.name} » importé` + (nU ? ` — ${nU} point(s) non pris en charge, démarrage bloqué` : ' — compatible'));
+  return bot;
+}
+async function importFiles(files, replaceId) {
+  for (const f of files) {
+    const txt = await f.text(); const nm = f.name.replace(/\.xml$/i, '');
+    if (replaceId) {
+      const bot = S.bots.find(b => b.id === replaceId); if (!bot) return;
+      try { const m = buildModel(txt); bot.xml = txt; S.parsed.set(bot.id, m); delete S.runners[bot.id]; bot.cfg.overrides = {}; saveBots(); toast(`« ${bot.name} » remplacé`); jlog(bot.name, 'ok', 'XML remplacé (paramètres modifiés réinitialisés)'); }
+      catch (e) { toast('Remplacement impossible : ' + e.message); }
+    } else addBot(txt, nm);
+  }
+  render();
+}
+
+/* ====================== statistiques ====================== */
+function filteredTrades() {
+  const f = S.filters; const from = f.from ? new Date(f.from + 'T00:00:00').getTime() : 0, to = f.to ? new Date(f.to + 'T23:59:59').getTime() : Infinity;
+  return S.trades.filter(t => (f.env === 'all' || t.env === f.env) && (f.bot === 'all' || t.botId === f.bot) && t.t >= from && t.t <= to);
+}
+function agg(list) {
+  const w = list.filter(t => t.profit > 0), l = list.filter(t => t.profit <= 0);
+  const gw = w.reduce((a, t) => a + t.profit, 0), gl = l.reduce((a, t) => a + t.profit, 0);
+  return {n: list.length, w: w.length, l: l.length, rate: list.length ? w.length / list.length * 100 : null, gw, gl, net: gw + gl};
+}
+function groupBy(list, key) { const g = {}; list.forEach(t => (g[t[key]] = g[t[key]] || []).push(t)); return g; }
+function chart(list) {
+  if (list.length < 2) return '<div class="empty">Pas assez de transactions pour tracer la courbe.</div>';
+  let cum = 0; const pts = list.slice().sort((a, b) => a.t - b.t).map(t => cum += t.profit); pts.unshift(0);
+  const mn = Math.min(...pts), mx = Math.max(...pts), W = 600, H = 180, px = 38, py = 14, rng = (mx - mn) || 1;
+  const X = i => px + i * (W - px - 8) / (pts.length - 1), Y = v => py + (mx - v) * (H - 2 * py) / rng;
+  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const col = pts[pts.length - 1] >= 0 ? 'var(--gain)' : 'var(--loss)';
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Résultat cumulé"><line x1="${px}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+  <text x="${px - 4}" y="${Y(mx) + 3}" text-anchor="end">${fmt(mx, 0)}</text><text x="${px - 4}" y="${Y(mn) + 3}" text-anchor="end">${fmt(mn, 0)}</text><text x="${px - 4}" y="${Y(0) + 3}" text-anchor="end">0</text>
+  <path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(pts.length - 1)}" cy="${Y(pts[pts.length - 1])}" r="3.5" fill="${col}"/></svg>`;
+}
+
+/* ====================== rendu ====================== */
+let rq = 0;
+function scheduleRender() { clearTimeout(rq); rq = setTimeout(() => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#view').contains(a)) return; render(); }, 180); }
+const ICON = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',
+  bots: '<svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M12 8V4M9 13h.01M15 13h.01M2 13v2M22 13v2"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  journal: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>',
+  conn: '<svg viewBox="0 0 24 24"><path d="M5 12a10 10 0 0114 0M8.5 15.5a5 5 0 017 0M12 19h.01"/></svg>'
+};
+const TABS = [['home', 'Accueil'], ['bots', 'Mes Bots'], ['stats', 'Statistiques'], ['journal', 'Journal'], ['conn', 'Connexion']];
+const stLabel = {stopped: 'Arrêté', running: 'En cours', paused: 'En pause', error: 'En erreur', finished: 'Terminé', unsupported: 'Non pris en charge'};
+function botStatus(bot) { const m = modelOf(bot); if (!m.supported) return 'unsupported'; const r = S.runners[bot.id]; return r ? r.status : 'stopped'; }
+
+function renderHeader() {
+  const a = S.conn.account, cs = S.conn.state;
+  const act = Object.values(S.runners).filter(r => r.status === 'running' || r.status === 'paused').length;
+  let h = `<div class="row spread"><div class="brand"><b>Studio Bots</b><span>DBot → Deriv</span></div>
+    <button class="kill" data-act="killall" title="Arrête tous les bots immédiatement">ARRÊT D’URGENCE</button></div>
+    <div class="row" style="margin-top:8px"><span class="chip"><i class="dot ${cs === 'on' ? 'on' : cs === 'connecting' ? '' : S.conn.error ? 'err' : ''}"></i>${cs === 'on' ? 'Connecté' : cs === 'connecting' ? 'Connexion…' : 'Déconnecté'}</span>`;
+  if (a) h += `<span class="chip mono">${esc(a.loginid)}</span><span class="chip mono"><b>${fmt(a.balance)}</b>&nbsp;${esc(a.currency)}</span><span class="chip">${act} bot${act > 1 ? 's' : ''} actif${act > 1 ? 's' : ''}</span>`;
+  h += '</div>';
+  if (a && a.kind === 'real') h += '<div class="banner real">COMPTE RÉEL — de l’argent réel est engagé</div>';
+  else if (a && a.kind === 'sim') h += '<div class="banner sim">SIMULATION LOCALE — ticks fictifs générés dans cette page, aucun contrat Deriv n’est passé</div>';
+  $('#hdr').innerHTML = h;
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-act="tab" data-k="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ICON[k === 'home' ? 'home' : k]}<span>${l}</span></button>`).join('');
+}
+function tradeRows(list, n) {
+  if (!list.length) return '<div class="empty">Aucune transaction confirmée pour l’instant.</div>';
+  return `<div class="scroll"><table><thead><tr><th>Heure</th><th>Bot</th><th>Type</th><th class="r">Mise</th><th class="r">Résultat</th></tr></thead><tbody>` +
+    list.slice(-n).reverse().map(t => `<tr><td class="mono">${dtime(t.t)}</td><td>${esc(t.bot)}</td><td>${esc(t.type)}</td><td class="r mono">${fmt(t.stake)}</td><td class="r mono ${t.profit > 0 ? 'gain' : 'loss'}">${sgn(t.profit)}</td></tr>`).join('') + '</tbody></table></div>';
+}
+function botControls(bot) {
+  const st = botStatus(bot), id = bot.id;
+  if (st === 'unsupported') return '';
+  if (st === 'running') return `<button data-act="pause" data-id="${id}">Pause</button><button class="bad" data-act="stop" data-id="${id}">Arrêter</button>`;
+  if (st === 'paused') return `<button class="go" data-act="resume" data-id="${id}">Reprendre</button><button class="bad" data-act="stop" data-id="${id}">Arrêter</button>`;
+  return `<button class="go" data-act="start" data-id="${id}" ${S.conn.state !== 'on' ? 'disabled' : ''}>Démarrer</button>`;
+}
+function viewHome() {
+  const a = S.conn.account, kind = a ? a.kind : null;
+  const pl = kind ? todayPL(kind) : 0, open = Object.values(S.open);
+  const nAct = Object.values(S.runners).filter(r => r.status === 'running' || r.status === 'paused').length;
+  let h = `<div class="grid">
+   <div class="card k"><div class="lbl">Solde ${a ? '· ' + (kind === 'real' ? 'réel' : kind === 'demo' ? 'démo' : 'simulation') : ''}</div><div class="val">${a ? fmt(a.balance) + ' <small>' + esc(a.currency) + '</small>' : '–'}</div></div>
+   <div class="card k"><div class="lbl">Gains / pertes du jour</div><div class="val ${pl > 0 ? 'gain' : pl < 0 ? 'loss' : ''}">${a ? sgn(pl) : '–'}</div></div>
+   <div class="card k"><div class="lbl">Bots importés</div><div class="val">${S.bots.length}</div></div>
+   <div class="card k"><div class="lbl">Bots actifs</div><div class="val">${nAct}</div></div></div>`;
+  if (S.conn.state !== 'on') h += `<div class="banner warn">Vous n’êtes pas connecté. Ouvrez l’onglet <b>Connexion</b> : le mode simulation permet de tester un bot sans rien risquer.</div>`;
+  h += `<section class="sec"><h2>Mes bots</h2>`;
+  h += S.bots.length ? '<div class="stack">' + S.bots.map(b => { const r = S.runners[b.id], st = botStatus(b);
+    return `<div class="card"><div class="bot-h"><h3>${esc(b.name)}</h3><span class="pill ${st}">${stLabel[st]}</span></div>
+      ${r && r.run.runs ? `<p class="mono" style="font-size:12px">${r.run.runs} trades · ${r.run.wins}G/${r.run.losses}P · session <span class="${r.run.profit >= 0 ? 'gain' : 'loss'}">${sgn(r.run.profit)}</span></p>` : ''}
+      ${r && r.msg ? `<p class="note">${esc(r.msg)}</p>` : ''}<div class="btns">${botControls(b)}</div></div>`; }).join('') + '</div>'
+    : `<div class="empty">Aucun bot. Importez un fichier XML dans <b>Mes Bots</b>.</div>`;
+  h += `</section><section class="sec"><h2>Positions ouvertes</h2>`;
+  h += open.length ? `<div class="scroll"><table><thead><tr><th>Bot</th><th>Contrat</th><th class="r">Mise</th><th class="r">P/L en cours</th></tr></thead><tbody>${open.map(o => `<tr><td>${esc(o.bot)}</td><td>${esc(o.type)} · ${esc(o.symbol)}</td><td class="r mono">${fmt(o.stake)}</td><td class="r mono ${o.profit > 0 ? 'gain' : o.profit < 0 ? 'loss' : ''}">${o.profit == null ? '…' : sgn(o.profit)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucune position ouverte.</div>';
+  h += `</section><section class="sec"><h2>Dernières transactions</h2>${tradeRows(S.trades.filter(t => !kind || t.env === kind), 10)}</section>
+  <p class="note sec">Les résultats sont ceux confirmés par le courtier. Aucun gain n’est garanti : les performances passées ne préjugent pas des résultats futurs.</p>`;
+  return h;
+}
+function botCard(b) {
+  const m = modelOf(b), st = botStatus(b), r = S.runners[b.id], id = b.id, me = m.meta;
+  const unk = Object.entries(m.unknown);
+  const dur = b.cfg.durOverride ? `${b.cfg.durOverride.n} ${b.cfg.durOverride.unit}` : (me.duration != null ? `${me.duration} ${me.unit}` : '(calculée)');
+  const mod = Object.keys(b.cfg.overrides || {}).length;
+  return `<article class="card bot"><div class="bot-h"><h3>${esc(b.name)}</h3><span class="pill ${st}">${stLabel[st]}</span></div>
+    ${b.desc ? `<p class="muted">${esc(b.desc)}</p>` : ''}
+    <dl class="kv"><dt>Stratégie</dt><dd>${esc(TRADE_TYPES[me.tradeType] || me.tradeType || '?')} · contrat « ${esc(me.contractType || '?')} »${m.martingale ? ' · martingale (détectée)' : ''}</dd>
+    <dt>Marché</dt><dd>${esc(symLabel(b.cfg.symbolOverride || me.symbol))}${b.cfg.symbolOverride ? ' <span class="pill">modifié</span>' : ''}</dd>
+    <dt>Durée</dt><dd>${esc(dur)}${b.cfg.durOverride ? ' <span class="pill">modifiée</span>' : ''}</dd>
+    <dt>Importé le</dt><dd>${ddate(b.importedAt)}</dd>
+    <dt>Trading réel</dt><dd>${isRealOk(b) ? '<b class="loss">autorisé</b>' : 'non (démo / simulation seulement)'}</dd>
+    <dt>Paramètres</dt><dd>${m.params.length} modifiables${mod ? ` · ${mod} modifié(s)` : ''}</dd></dl>
+    ${!m.supported ? `<div class="errbox"><b class="loss">Non exécutable.</b> Rien n’est simulé ni ignoré : le bot ne démarrera pas tant que ces points subsistent.
+      <ul style="margin:6px 0 0;padding-left:18px">${m.errors.map(e => `<li>${esc(e)}</li>`).join('')}${unk.map(([k, v]) => `<li><code>${esc(k)}</code> × ${v.n} — ${esc(v.why)}</li>`).join('')}</ul></div>` : ''}
+    ${r && r.run.runs ? `<p class="mono" style="font-size:12px">Session : ${r.run.runs} trades · ${r.run.wins}G/${r.run.losses}P · <span class="${r.run.profit >= 0 ? 'gain' : 'loss'}">${sgn(r.run.profit)}</span>${b.cfg.capital > 0 ? ` (${fmt(r.run.profit / b.cfg.capital * 100, 1)} % du capital)` : ''}</p>` : ''}
+    ${r && r.msg ? `<p class="note">${esc(r.msg)}</p>` : ''}
+    <div class="btns">${botControls(b)}</div>
+    <div class="btns sec2"><button class="sm" data-act="cfg" data-id="${id}">Configurer</button><button class="sm" data-act="params" data-id="${id}">Paramètres</button><button class="sm" data-act="dup" data-id="${id}">Dupliquer</button>
+    <button class="sm" data-act="replace" data-id="${id}">Remplacer</button><button class="sm" data-act="copyxml" data-id="${id}">Copier XML</button><button class="sm bad" data-act="del" data-id="${id}">Supprimer</button></div></article>`;
+}
+function viewBots() {
+  return `<h2>Mes Bots</h2>
+  <div class="card"><p>Importez vos bots au format <b>XML</b> exporté par Deriv Bot. Le moteur lit les blocs et refuse de lancer un bot dont un bloc n’est pas pris en charge.</p>
+   <div class="btns"><button class="pri" data-act="pick">Importer des fichiers XML</button></div>
+   <input type="file" id="file" accept=".xml,text/xml,application/xml" multiple hidden>
+   <input type="file" id="filer" accept=".xml,text/xml,application/xml" hidden>
+   <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">Ou coller le contenu XML</summary>
+   <label class="f" for="pasteName">Nom du bot</label><input id="pasteName" placeholder="Mon bot"><label class="f" for="pasteXml">XML</label><textarea id="pasteXml" placeholder="&lt;xml …&gt;"></textarea>
+   <div class="btns"><button data-act="paste">Ajouter</button></div></details></div>
+  <div class="stack" style="margin-top:14px">${S.bots.length ? S.bots.map(botCard).join('') : '<div class="empty">Votre bibliothèque est vide.</div>'}</div>`;
+}
+function viewStats() {
+  const f = S.filters, L = filteredTrades(), A = agg(L);
+  const grp = (key, label) => { const g = groupBy(L, key); const rows = Object.entries(g).map(([k, v]) => [k, agg(v)]).sort((a, b) => b[1].net - a[1].net);
+    return rows.length ? `<div class="scroll"><table><thead><tr><th>${label}</th><th class="r">Trades</th><th class="r">Réussite</th><th class="r">Net</th></tr></thead><tbody>${rows.map(([k, a]) => `<tr><td>${esc(key === 'symbol' ? symLabel(k) : k)}</td><td class="r mono">${a.n}</td><td class="r mono">${fmt(a.rate, 1)} %</td><td class="r mono ${a.net >= 0 ? 'gain' : 'loss'}">${sgn(a.net)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">–</div>'; };
+  return `<h2>Statistiques</h2>
+  <div class="card"><div class="two"><div><label class="f" for="fEnv">Environnement</label><select id="fEnv" data-f="env"><option value="all">Tous</option><option value="demo">Démo</option><option value="real">Réel</option><option value="sim">Simulation</option></select></div>
+  <div><label class="f" for="fBot">Bot</label><select id="fBot" data-f="bot"><option value="all">Tous</option>${S.bots.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+  <div><label class="f" for="fFrom">Du</label><input type="date" id="fFrom" data-f="from" value="${esc(f.from)}"></div><div><label class="f" for="fTo">Au</label><input type="date" id="fTo" data-f="to" value="${esc(f.to)}"></div></div></div>
+  <div class="grid" style="margin-top:12px">
+   <div class="card k"><div class="lbl">Transactions</div><div class="val">${A.n}</div></div><div class="card k"><div class="lbl">Gagnantes / perdantes</div><div class="val">${A.w} / ${A.l}</div></div>
+   <div class="card k"><div class="lbl">Taux de réussite</div><div class="val">${A.rate == null ? '–' : fmt(A.rate, 1) + ' %'}</div></div>
+   <div class="card k"><div class="lbl">Gains bruts</div><div class="val gain">${fmt(A.gw)}</div></div><div class="card k"><div class="lbl">Pertes brutes</div><div class="val loss">${fmt(A.gl)}</div></div>
+   <div class="card k"><div class="lbl">Résultat net</div><div class="val ${A.net >= 0 ? 'gain' : 'loss'}">${sgn(A.net)}</div></div></div>
+  <section class="sec"><h2>Résultat cumulé</h2><div class="card">${chart(L)}</div></section>
+  <section class="sec"><h2>Par bot</h2>${grp('bot', 'Bot')}</section><section class="sec"><h2>Par indice</h2>${grp('symbol', 'Indice')}</section>
+  <section class="sec"><h2>Historique</h2>${tradeRows(L, 100)}</section>
+  <div class="btns"><button class="bad sm" data-act="cleartrades">Effacer l’historique local</button></div>
+  <p class="note sec">Calculé uniquement à partir des contrats clôturés et confirmés par le courtier (Deriv ou simulation). Un taux de réussite passé ne garantit rien.</p>`;
+}
+function viewJournal() {
+  return `<h2>Journal</h2><div class="btns" style="margin-bottom:10px"><button class="sm" data-act="clearlog">Vider</button></div>
+  <div class="log">${S.journal.length ? S.journal.map(j => `<div class="l ${j.level}"><time>${dtime(j.t)}</time>${j.bot ? '<b>' + esc(j.bot) + '</b> · ' : ''}${esc(j.msg)}</div>`).join('') : '<div class="empty">Rien à signaler.</div>'}</div>`;
+}
+function viewConn() {
+  const st = S.settings, c = S.conn, saved = (() => { try { return !!localStorage.getItem('sb.token'); } catch (e) { return false; } })();
+  return `<h2>Connexion</h2><div class="card">
+  <label class="f" for="mode">Mode</label><select id="mode"><option value="sim" ${st.mode === 'sim' ? 'selected' : ''}>Simulation locale (aucun argent, aucun contrat Deriv)</option><option value="deriv" ${st.mode === 'deriv' ? 'selected' : ''}>API officielle Deriv (démo ou réel)</option></select>
+  <div id="derivBox" ${st.mode === 'deriv' ? '' : 'hidden'}>
+   <label class="f" for="api">Version de l’API</label><select id="api"><option value="new" ${st.api !== 'legacy' ? 'selected' : ''}>Nouvelle API Deriv (PAT + App ID) — recommandée</option><option value="legacy" ${st.api === 'legacy' ? 'selected' : ''}>Ancienne API (ancien jeton + ancien App ID)</option></select>
+   <label class="f" for="acct">Compte à utiliser</label><select id="acct"><option value="demo" ${st.acctType !== 'real' ? 'selected' : ''}>Démo</option><option value="real" ${st.acctType === 'real' ? 'selected' : ''}>Réel</option></select>
+   <label class="f" for="token">Jeton d’accès (PAT) Deriv</label><input id="token" type="password" autocomplete="off" placeholder="${saved ? 'Jeton mémorisé sur cet appareil' : 'Collez votre jeton'}">
+   <p class="note" style="margin-top:6px">Sur <b>developers.deriv.com</b> : 1) enregistrez une application (type PAT) pour obtenir votre <b>App ID</b> ; 2) créez un jeton PAT avec seulement le droit <b>trade</b>. Commencez par le compte <b>démo</b>. Ne donnez jamais votre mot de passe Deriv.</p>
+   <div class="two"><div><label class="f" for="appid">App ID</label><input id="appid" value="${esc(st.appId)}" autocapitalize="off"></div><div><label class="f" for="endpoint">Serveur WebSocket</label><input id="endpoint" value="${esc(st.endpoint)}"></div></div>
+   <label class="row" style="margin-top:12px;font-size:13px"><input type="checkbox" id="remember" ${st.remember ? 'checked' : ''}> Mémoriser le jeton sur cet appareil (déconseillé sur un appareil partagé)</label></div>
+  <div id="simBox" ${st.mode === 'sim' ? '' : 'hidden'}><label class="f" for="tickms">Vitesse de la simulation (ms par tick)</label><input id="tickms" type="number" min="50" value="${esc(st.simTickMs)}"></div>
+  <label class="f" for="dll">Perte maximale par jour, tous bots (0 = aucune limite)</label><input id="dll" type="number" min="0" step="1" value="${esc(st.dailyLossLimit)}">
+  <div class="btns">${c.state === 'on' ? '<button class="bad" data-act="disconnect">Se déconnecter</button>' : `<button class="pri" data-act="connect" ${c.state === 'connecting' ? 'disabled' : ''}>Se connecter</button>`}
+   <button class="sm" data-act="savesettings">Enregistrer les réglages</button>${saved ? '<button class="sm bad" data-act="forgettoken">Oublier le jeton</button>' : ''}</div>
+  ${c.error ? `<p class="loss" style="margin-top:10px">${esc(c.error)}</p>` : ''}</div>
+  <p class="note sec">Le jeton n’est conservé qu’en mémoire pendant la session (sauf si vous cochez « Mémoriser »). Il n’est envoyé qu’à Deriv. Les bots ne fonctionnent que tant que cette page reste ouverte.</p>`;
+}
+function render() {
+  renderHeader();
+  const v = {home: viewHome, bots: viewBots, stats: viewStats, journal: viewJournal, conn: viewConn}[S.tab]();
+  const scrollY = window.scrollY; $('#view').innerHTML = v;
+  if (S.tab === 'stats') { $('#fEnv').value = S.filters.env; $('#fBot').value = S.filters.bot; }
+  window.scrollTo(0, scrollY);
+}
+
+/* ====================== fenêtres ====================== */
+function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; }
+function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+const val = id => $('#' + id).value;
+const numv = id => { const x = Number(String(val(id)).replace(',', '.')); return isFinite(x) && x > 0 ? x : 0; };
+function cfgModal(b) {
+  const c = b.cfg, d = c.durOverride;
+  openModal(`<h2>Configurer « ${esc(b.name)} »</h2>
+  <label class="f" for="cName">Nom</label><input id="cName" value="${esc(b.name)}"><label class="f" for="cDesc">Description</label><textarea id="cDesc" style="min-height:60px;font-family:var(--font);font-size:14px">${esc(b.desc)}</textarea>
+  <label class="f" for="cEnv">Environnement autorisé</label><select id="cEnv"><option value="safe" ${c.env !== 'real' ? 'selected' : ''}>Démo / simulation uniquement (recommandé)</option><option value="real" ${c.env === 'real' ? 'selected' : ''}>Réel autorisé (confirmation à chaque démarrage)</option></select>
+  <div class="two"><div><label class="f" for="cCap">Capital de référence</label><input id="cCap" inputmode="decimal" value="${c.capital || ''}"></div><div><label class="f" for="cMaxStake">Mise maximale par trade</label><input id="cMaxStake" inputmode="decimal" value="${c.maxStake || ''}"></div>
+  <div><label class="f" for="cMaxTrades">Nombre max. de transactions</label><input id="cMaxTrades" inputmode="numeric" value="${c.maxTrades || ''}"></div><div><label class="f" for="cMaxLoss">Perte maximale (session)</label><input id="cMaxLoss" inputmode="decimal" value="${c.maxLoss || ''}"></div>
+  <div><label class="f" for="cTarget">Objectif de gains (session)</label><input id="cTarget" inputmode="decimal" value="${c.target || ''}"></div><div><label class="f" for="cConsec">Pertes consécutives max.</label><input id="cConsec" inputmode="numeric" value="${c.maxConsec || ''}"></div></div>
+  <p class="note">Laissez vide pour ne pas limiter. Si le bot dépasse la mise maximale, il est <b>arrêté</b> (sa logique n’est jamais modifiée en silence).</p>
+  <label class="row" style="margin:12px 0 4px;font-size:13px"><input type="checkbox" id="cHedge" ${c.hedge ? 'checked' : ''}> <span><b>2 positions en même temps</b> : à chaque achat du bot, la position <b>opposée</b> (CALL↔PUT, EVEN↔ODD, OVER↔UNDER) est aussi achetée, même mise, même durée</span></label>
+  <p class="note">Attention : les deux positions ne peuvent pas gagner ensemble ; en général une gagne et l’autre perd, le résultat net est faible ou négatif (frais de Deriv inclus). Le solde doit couvrir 2 mises.</p>
+  <label class="f" for="cSym">Remplacer le marché (vide = celui du bot)</label><input id="cSym" list="symlist" value="${esc(c.symbolOverride)}" placeholder="${esc(modelOf(b).meta.symbol || '')}"><datalist id="symlist">${Object.keys(SYMBOLS).map(s => `<option value="${s}">${esc(SYMBOLS[s])}</option>`).join('')}</datalist>
+  <div class="two"><div><label class="f" for="cDur">Remplacer la durée</label><input id="cDur" inputmode="numeric" value="${d ? d.n : ''}" placeholder="vide = bot"></div><div><label class="f" for="cUnit">Unité</label><select id="cUnit">${['t', 's', 'm', 'h', 'd'].map(u => `<option value="${u}" ${d && d.unit === u ? 'selected' : ''}>${{t: 'ticks', s: 'secondes', m: 'minutes', h: 'heures', d: 'jours'}[u]}</option>`).join('')}</select></div></div>
+  <p class="note">Marché et durée ne sont remplacés que si vous le demandez ici ; c’est alors affiché sur la fiche du bot.</p>
+  <div class="btns"><button class="pri" data-act="savecfg" data-id="${b.id}">Enregistrer</button><button data-act="close">Annuler</button></div>`);
+}
+function paramsModal(b) {
+  const m = modelOf(b), ov = b.cfg.overrides || {};
+  openModal(`<h2>Paramètres de « ${esc(b.name)} »</h2><p class="note">Valeurs fixées dans « Run once at start ». Une valeur modifiée remplace celle du fichier au démarrage ; l’original reste visible.</p>
+  ${m.params.length ? m.params.map((p, i) => `<label class="f" for="p${i}">${esc(p.name)} <span class="muted">(original : ${esc(p.orig)})</span></label><input id="p${i}" data-name="${esc(p.name)}" data-kind="${p.kind}" value="${esc(ov[p.name] ?? p.orig)}">`).join('') : '<div class="empty">Aucun paramètre constant détecté.</div>'}
+  <div class="btns"><button class="pri" data-act="saveparams" data-id="${b.id}">Enregistrer</button><button data-act="resetparams" data-id="${b.id}">Rétablir les originaux</button><button data-act="close">Annuler</button></div>`);
+}
+function realConfirm(b) {
+  const c = b.cfg;
+  openModal(`<h2 class="loss">Démarrer en argent RÉEL ?</h2><p>Le bot « <b>${esc(b.name)}</b> » va passer de vrais ordres sur le compte <b>${esc(S.conn.account.loginid)}</b> (${fmt(S.conn.account.balance)} ${esc(S.conn.account.currency)}).</p>
+  <p class="note">Plafond de mise : ${c.maxStake ? fmt(c.maxStake) : '<b>aucun</b>'} · perte max. session : ${c.maxLoss ? fmt(c.maxLoss) : '<b>aucune</b>'} · limite quotidienne : ${S.settings.dailyLossLimit ? fmt(S.settings.dailyLossLimit) : '<b>aucune</b>'}. Aucun gain n’est garanti, vous pouvez tout perdre.</p>
+  <label class="f" for="cf">Tapez REEL pour confirmer</label><input id="cf" autocomplete="off" autocapitalize="characters">
+  <div class="btns"><button class="bad" data-act="startreal" data-id="${b.id}">Démarrer en réel</button><button data-act="close">Annuler</button></div>`);
+}
+function tryStart(b) {
+  try { runnerOf(b).start(); } catch (e) { toast(e.message); jlog(b.name, 'error', e.message); }
+  render();
+}
+
+/* ====================== événements ====================== */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id, bot = id && S.bots.find(b => b.id === id);
+  switch (act) {
+    case 'tab': S.tab = el.dataset.k; render(); window.scrollTo(0, 0); break;
+    case 'killall': stopAll('ARRÊT D’URGENCE'); break;
+    case 'close': closeModal(); break;
+    case 'pick': $('#file').click(); break;
+    case 'paste': { const x = val('pasteXml').trim(); if (!x) return toast('Collez d’abord le XML.'); if (addBot(x, val('pasteName').trim() || 'Bot collé')) render(); break; }
+    case 'start': if (S.conn.account && S.conn.account.kind === 'real') realConfirm(bot); else tryStart(bot); break;
+    case 'startreal': if (val('cf').trim().toUpperCase() !== 'REEL') return toast('Tapez REEL pour confirmer.'); closeModal(); tryStart(bot); break;
+    case 'pause': runnerOf(bot).pause(); break;
+    case 'resume': runnerOf(bot).resume(); break;
+    case 'stop': runnerOf(bot).stop('demande de l’utilisateur'); render(); break;
+    case 'cfg': cfgModal(bot); break;
+    case 'params': paramsModal(bot); break;
+    case 'savecfg': {
+      bot.name = val('cName').trim() || bot.name; bot.desc = val('cDesc').trim();
+      Object.assign(bot.cfg, {hedge: $('#cHedge').checked, env: val('cEnv'), capital: numv('cCap'), maxStake: numv('cMaxStake'), maxTrades: Math.trunc(numv('cMaxTrades')), maxLoss: numv('cMaxLoss'), target: numv('cTarget'), maxConsec: Math.trunc(numv('cConsec')), symbolOverride: val('cSym').trim()});
+      const n = Math.trunc(numv('cDur')); bot.cfg.durOverride = n ? {n, unit: val('cUnit')} : null;
+      saveBots(); closeModal(); render(); toast('Configuration enregistrée'); break; }
+    case 'saveparams': {
+      const ov = {}; const m = modelOf(bot);
+      document.querySelectorAll('#modal input[data-name]').forEach(i => { const p = m.params.find(x => x.name === i.dataset.name); const v = i.dataset.kind === 'num' ? Number(String(i.value).replace(',', '.')) : i.value;
+        if (i.dataset.kind === 'num' && !isFinite(v)) return; if (v !== p.orig) ov[p.name] = v; });
+      bot.cfg.overrides = ov; saveBots(); closeModal(); render(); toast(Object.keys(ov).length ? 'Paramètres modifiés' : 'Paramètres d’origine'); break; }
+    case 'resetparams': bot.cfg.overrides = {}; saveBots(); closeModal(); render(); break;
+    case 'dup': { const nb = addBot(bot.xml, bot.name + ' (copie)'); if (nb) { nb.cfg = JSON.parse(JSON.stringify(bot.cfg)); nb.desc = bot.desc; saveBots(); } render(); break; }
+    case 'replace': $('#filer').dataset.id = id; $('#filer').click(); break;
+    case 'copyxml': try { await navigator.clipboard.writeText(bot.xml); toast('XML copié'); } catch (x) { toast('Copie impossible sur cet appareil'); } break;
+    case 'del': if (botStatus(bot) === 'running' || botStatus(bot) === 'paused') return toast('Arrêtez le bot avant de le supprimer.');
+      openModal(`<h2>Supprimer « ${esc(bot.name)} » ?</h2><p class="note">Le fichier XML et sa configuration seront retirés de cette bibliothèque.</p><div class="btns"><button class="bad" data-act="delok" data-id="${id}">Supprimer</button><button data-act="close">Annuler</button></div>`); break;
+    case 'delok': S.bots = S.bots.filter(b => b.id !== id); delete S.runners[id]; S.parsed.delete(id); saveBots(); closeModal(); render(); break;
+    case 'connect': {
+      const st = S.settings; st.mode = val('mode');
+      if (st.mode === 'deriv') { st.api = val('api'); st.acctType = val('acct'); st.appId = val('appid').trim(); st.endpoint = val('endpoint').trim(); st.remember = $('#remember').checked; }
+      else st.simTickMs = Math.max(50, Number(val('tickms')) || 1000);
+      st.dailyLossLimit = numv('dll'); saveSettings();
+      let token = ''; if (st.mode === 'deriv') { token = val('token').trim(); if (!token) { try { token = JSON.parse(localStorage.getItem('sb.token') || '""'); } catch (x) {} } if (!token) return toast('Collez votre jeton API.'); }
+      await doConnect(token); break; }
+    case 'disconnect': doDisconnect(); break;
+    case 'savesettings': { const st = S.settings; st.mode = val('mode'); if (st.mode === 'deriv') { st.api = val('api'); st.acctType = val('acct'); st.appId = val('appid').trim(); st.endpoint = val('endpoint').trim(); st.remember = $('#remember').checked; } else st.simTickMs = Math.max(50, Number(val('tickms')) || 1000); st.dailyLossLimit = numv('dll'); saveSettings(); toast('Réglages enregistrés'); break; }
+    case 'forgettoken': store.del('sb.token'); toast('Jeton oublié'); render(); break;
+    case 'clearlog': S.journal = []; render(); break;
+    case 'cleartrades': openModal(`<h2>Effacer l’historique local ?</h2><p class="note">Cela supprime les transactions enregistrées dans cette page (pas celles de Deriv).</p><div class="btns"><button class="bad" data-act="cleartradesok">Effacer</button><button data-act="close">Annuler</button></div>`); break;
+    case 'cleartradesok': S.trades = []; saveTrades(); closeModal(); render(); break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'file') { importFiles(Array.from(t.files)); t.value = ''; }
+  else if (t.id === 'filer') { importFiles(Array.from(t.files), t.dataset.id); t.value = ''; }
+  else if (t.id === 'mode') { $('#derivBox').hidden = t.value !== 'deriv'; $('#simBox').hidden = t.value !== 'sim'; }
+  else if (t.dataset && t.dataset.f) { S.filters[t.dataset.f] = t.value; render(); }
+});
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+
+window.__studio = {S, buildModel, modelOf, addBot, doConnect, runnerOf, stopAll, todayPL, render};   // utilisé par les tests
+render();
+})();
+</script>
+
+</body>
+</html>
