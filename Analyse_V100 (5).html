@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Radar V100 · Higher / Lower</title>
+<style>
+:root{--bg:#060a18;--bg2:#0b1230;--card:rgba(255,255,255,.065);--line:rgba(255,255,255,.12);--ink:#eef3ff;--mut:#97a6c9;--up:#19ffa3;--dn:#ff4d7a;--ac:#4cc9ff;--vi:#9b6bff;--warn:#ffc84a;--glow:.9;--shadow:0 10px 40px rgba(0,0,0,.45)}
+:root[data-theme=light]{--bg:#f2f6ff;--bg2:#e6eeff;--card:rgba(255,255,255,.88);--line:rgba(30,60,130,.14);--ink:#0e1a3a;--mut:#51628a;--up:#00b36e;--dn:#e5214f;--ac:#1d7bff;--vi:#7a45ff;--warn:#d98a00;--glow:.35;--shadow:0 10px 30px rgba(40,80,170,.18)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:radial-gradient(900px 500px at 10% -10%,color-mix(in srgb,var(--vi) 35%,transparent),transparent 60%),radial-gradient(800px 500px at 100% 0%,color-mix(in srgb,var(--ac) 30%,transparent),transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg));padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:19px;margin:0;letter-spacing:.2px}h1 b{background:linear-gradient(90deg,var(--ac),var(--vi),var(--up));-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:4px 0 12px}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12.5px;color:var(--mut);backdrop-filter:blur(10px)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);box-shadow:0 0 10px var(--warn)}.dot.on{background:var(--up);box-shadow:0 0 12px var(--up);animation:pl 1.6s infinite}.dot.off{background:var(--dn);box-shadow:0 0 10px var(--dn)}
+@keyframes pl{50%{opacity:.4}}
+button,select,input{font:inherit;color:var(--ink)}
+button{min-height:40px;padding:6px 13px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;backdrop-filter:blur(8px)}
+button:active{transform:scale(.97)}
+select,input{min-height:40px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.card h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:600}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctl>div:first-child{grid-column:1/-1}.ctl label{font-size:11px;color:var(--mut);display:block;margin:0 0 3px 3px}
+.price{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.price .p{font:700 34px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.5px}.price .p.u{color:var(--up);text-shadow:0 0 18px color-mix(in srgb,var(--up) calc(var(--glow)*70%),transparent)}.price .p.d{color:var(--dn);text-shadow:0 0 18px color-mix(in srgb,var(--dn) calc(var(--glow)*70%),transparent)}
+.rings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ring{position:relative;border-radius:22px;padding:12px 8px 10px;text-align:center;border:1px solid var(--line);background:color-mix(in srgb,var(--c) 7%,transparent);transition:box-shadow .4s,border-color .4s,transform .4s}
+.ring.up{--c:var(--up)}.ring.dn{--c:var(--dn)}
+.ring.sig{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 36px color-mix(in srgb,var(--c) calc(var(--glow)*55%),transparent);transform:scale(1.02);animation:bp 1.4s infinite}
+@keyframes bp{50%{box-shadow:0 0 0 1px var(--c),0 0 58px color-mix(in srgb,var(--c) calc(var(--glow)*80%),transparent)}}
+.ring svg{width:116px;height:116px;display:block;margin:0 auto}
+.ring circle{fill:none;stroke-width:10;stroke-linecap:round}.ring .bgc{stroke:color-mix(in srgb,var(--c) 16%,transparent)}
+.ring .fg{stroke:var(--c);transition:stroke-dasharray .6s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 calc(7px*var(--glow)*2) var(--c));transform:rotate(-90deg);transform-origin:60px 60px}
+.ring .pc{position:absolute;left:0;right:0;top:44px;font:800 26px/1 ui-monospace,Menlo,monospace;color:var(--c)}
+.ring .pc small{font-size:13px}.ring .nm{margin-top:4px;font-weight:700;letter-spacing:.06em;color:var(--c)}.ring .sc{font-size:12px;color:var(--mut)}
+.verdict{margin-top:12px;border-radius:18px;padding:14px;text-align:center;font-weight:800;font-size:19px;letter-spacing:.04em;border:1px solid var(--line);transition:all .4s}
+.verdict small{display:block;font-weight:500;font-size:12.5px;letter-spacing:0;color:var(--mut);margin-top:3px}
+.verdict.up{background:linear-gradient(135deg,color-mix(in srgb,var(--up) 28%,transparent),color-mix(in srgb,var(--up) 8%,transparent));color:var(--up);border-color:var(--up);box-shadow:0 0 34px color-mix(in srgb,var(--up) calc(var(--glow)*45%),transparent)}
+.verdict.dn{background:linear-gradient(135deg,color-mix(in srgb,var(--dn) 28%,transparent),color-mix(in srgb,var(--dn) 8%,transparent));color:var(--dn);border-color:var(--dn);box-shadow:0 0 34px color-mix(in srgb,var(--dn) calc(var(--glow)*45%),transparent)}
+.verdict.wait{color:var(--mut)}.verdict.block{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:0 4px 6px}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:middle}
+td.n{text-align:center;font:700 14px ui-monospace,Menlo,monospace;width:46px}.y{color:var(--up)}.x{color:var(--mut);opacity:.55}.r{color:var(--dn)}
+.sub{font-size:11.5px;color:var(--mut)}.tot td{font-weight:800;font-size:15px}
+.prot{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.prot:first-of-type{border-top:0}.ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none;font-weight:800}.ic.ok{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.ic.ko{background:color-mix(in srgb,var(--dn) 22%,transparent);color:var(--dn)}
+canvas{width:100%;height:190px;display:block;border-radius:14px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kp div{border:1px solid var(--line);border-radius:14px;padding:9px 4px}.kp b{display:block;font:800 21px ui-monospace,Menlo,monospace}.kp span{font-size:11px;color:var(--mut)}
+.sig-row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;align-items:center}.tag{padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px}.tag.up{background:color-mix(in srgb,var(--up) 20%,transparent);color:var(--up)}.tag.dn{background:color-mix(in srgb,var(--dn) 20%,transparent);color:var(--dn)}
+details summary{cursor:pointer;font-weight:600;list-style:none}details summary::-webkit-details-marker{display:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.g2 label{font-size:11px;color:var(--mut);display:block;margin:0 0 3px 3px}.full{grid-column:1/-1}
+.note{font-size:12px;color:var(--mut);margin:8px 2px 0}.err{border-color:var(--dn)!important}
+.banner{border:1px solid var(--warn);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px;background:color-mix(in srgb,var(--warn) 12%,transparent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><h1>Radar <b>V100</b></h1><div style="display:flex;gap:6px"><span class="pill"><i class="dot" id="dot"></i><span id="st">Connexion…</span></span><button id="theme" aria-label="Thème">◐</button></div></div>
+ <div id="banner" class="banner" hidden></div>
+
+ <section class="card">
+  <div class="ctl">
+   <div><label for="sym">Marché</label><select id="sym"></select></div>
+   <div><label for="gran">Bougies</label><select id="gran"></select></div>
+   <div><label for="dur">Durée du contrat</label><select id="dur"><optgroup label="En ticks"><option value="t3">3 ticks</option><option value="t5">5 ticks</option><option value="t7">7 ticks</option><option value="t10">10 ticks</option></optgroup><optgroup label="En minutes"><option value="m1">1 min</option><option value="m2">2 min</option><option value="m3">3 min</option><option value="m5">5 min</option><option value="m10">10 min</option><option value="m15">15 min</option><option value="m30">30 min</option></optgroup></select></div>
+  </div>
+  <div class="price" style="margin-top:14px"><div><div class="sub" id="symname">—</div><div class="p" id="price">—</div></div><div style="text-align:right" class="sub"><div id="tickinfo">—</div><div id="clock">—</div></div></div>
+  <div class="rings">
+   <div class="ring up" id="rH"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="fH" cx="60" cy="60" r="52" stroke-dasharray="0 327"/></svg><div class="pc"><span id="pH">0</span><small>%</small></div><div class="nm">▲ HIGHER</div><div class="sc" id="sH">0 / 10 pts</div></div>
+   <div class="ring dn" id="rL"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="fL" cx="60" cy="60" r="52" stroke-dasharray="0 327"/></svg><div class="pc"><span id="pL">0</span><small>%</small></div><div class="nm">▼ LOWER</div><div class="sc" id="sL">0 / 10 pts</div></div>
+  </div>
+  <div class="verdict wait" id="verdict">Analyse en cours…<small>Chargement des données du marché</small></div>
+  <p class="note">Le pourcentage = part des 10 points d’indicateurs qui vont dans ce sens. Ce n’est <b>pas</b> une probabilité de gagner.</p>
+ </section>
+
+ <section class="card"><h2>Les 6 conditions (10 points)</h2>
+  <table><thead><tr><th>Condition</th><th style="text-align:center">▲</th><th style="text-align:center">▼</th></tr></thead><tbody id="crit"></tbody></table>
+ </section>
+
+ <section class="card"><h2>Protections contre les mauvaises entrées</h2><div id="prot"></div></section>
+
+ <section class="card"><h2>Graphique · bougies + Bollinger</h2><canvas id="chart"></canvas></section>
+
+ <section class="card"><h2>Test sur l’historique récent</h2>
+  <div class="kp"><div><b id="bN">–</b><span>signaux</span></div><div><b id="bW">–</b><span>réussis</span></div><div><b id="bR">–</b><span>taux</span></div></div>
+  <p class="note" id="bNote">—</p>
+ </section>
+
+ <section class="card"><h2>Trading automatique · compte démo</h2>
+  <div class="g2" style="margin-top:0">
+   <div class="full"><label for="pat">Jeton PAT (modifiable — reste dans ce navigateur)</label><input id="pat" type="password" autocapitalize="off" autocomplete="off" placeholder="pat_…"></div>
+   <div><label for="stake">Mise ($)</label><input id="stake" inputmode="decimal"></div>
+   <div><label for="tgt">Paiement visé pour 1 $</label><input id="tgt" inputmode="decimal"></div>
+   <div><label for="maxloss">Arrêt si perte de ($)</label><input id="maxloss" inputmode="decimal"></div>
+   <div style="display:flex;align-items:flex-end"><span class="pill" style="width:100%;justify-content:center"><i class="dot" id="trdot"></i><span id="trst">Arrêté</span></span></div>
+   <div class="full"><label for="trmode">Positions par signal</label><select id="trmode"><option value="2">Les deux : Higher + Lower en même temps</option><option value="1">Une seule : dans le sens du signal</option></select></div>
+   <div class="full" style="display:flex;gap:8px"><button id="trgo" style="flex:1">▶ Activer le trading auto</button><button id="trcal" style="flex:1">Recalibrer la barrière</button></div>
+  </div>
+  <div class="kp" style="margin-top:10px"><div><b id="tN">0</b><span>trades</span></div><div><b id="tW">0</b><span>gagnés</span></div><div><b id="tP">0.00</b><span>profit $</span></div></div>
+  <p class="note" id="trinfo">Sur chaque signal, ouvre les deux positions (Higher + Lower) ou une seule selon votre choix, uniquement sur votre compte <b>démo</b>. La barrière est cherchée auprès de Deriv pour obtenir le paiement visé. Les gains affichés sont ceux renvoyés par Deriv.</p>
+ </section>
+
+ <section class="card"><h2>Signaux en direct (cette session)</h2><div id="sigs"><div class="sub">Aucun signal pour l’instant.</div></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button id="snd" style="flex:1">🔔 Son : non</button><button id="clr" style="flex:1">Vider</button></div>
+ </section>
+
+ <details class="card" id="setd"><summary>⚙️ Réglages (flux, App ID, jeton)</summary>
+  <div class="g2">
+   <div class="full"><label for="feed">Source des données</label><select id="feed"><option value="public">Flux public Deriv (sans jeton) — recommandé</option><option value="auth">Avec mon App ID + jeton PAT (compte démo)</option><option value="legacy">Ancienne API (avec App ID)</option></select></div>
+   <div class="full"><label for="endpoint">Adresse du flux public</label><input id="endpoint" autocapitalize="off" autocomplete="off"></div>
+   <div class="full"><label for="appid">App ID Deriv</label><input id="appid" autocapitalize="off" autocomplete="off"></div>
+   
+   <div><label for="barrier">Barrière (points, 0 = auto)</label><input id="barrier" inputmode="decimal"></div>
+   <div><label for="adxmin">ADX minimum</label><input id="adxmin" inputmode="decimal"></div>
+   <div><label for="thr">Seuil d’entrée (sur 10)</label><input id="thr" inputmode="numeric"></div>
+   <div><label for="payout">Gain net Deriv (% de la mise)</label><input id="payout" inputmode="decimal"></div>
+   <div class="full" style="display:flex;gap:8px"><button id="save" style="flex:1">Enregistrer et reconnecter</button><button id="demo" style="flex:1">Mode démo (simulé)</button></div>
+  </div>
+  <p class="note">Cet outil <b>ne trade pas</b> : il lit seulement les prix. Le flux public ne demande ni jeton ni compte. L’App ID et le PAT ne servent qu’en option, et ne quittent jamais votre navigateur. Ne publiez jamais votre jeton.</p>
+ </details>
+ <p class="note" style="text-align:center">Outil d’aide à l’analyse, pas un conseil financier. Aucun indicateur ne garantit un gain ; vous pouvez perdre toute votre mise. Testez d’abord en démo.</p>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+const SYMS = [['R_100','Volatility 100 Index (2 s)'],['1HZ100V','Volatility 100 (1s) Index'],['R_75','Volatility 75 Index'],['1HZ75V','Volatility 75 (1s) Index'],['R_50','Volatility 50 Index'],['1HZ50V','Volatility 50 (1s) Index'],['R_25','Volatility 25 Index'],['R_10','Volatility 10 Index'],['1HZ10V','Volatility 10 (1s) Index'],['stpRNG','Step Index']];
+const cfg = Object.assign({sym: '1HZ10V', gran: 60, granT: 5, cmode: 'm', dur: 't5', barrier: 0, adxMin: 18, thr: 7, payout: 911, auto: false, both: true, stake: 1, tgt: 10.11, maxLoss: 20, sound: false, feed: 'public', endpoint: 'wss://api.derivws.com/trading/v1/options/ws/public', appId: '359t1QFYJfGKVrWjE9Efd', pat: 'pat_81e228fedf8f6b5d7f98dab6dda748a1f6821f5129f9aa268b52a2c9b856c667', theme: ''}, store.get('rv.cfg', {}));
+(() => { const o = store.get('rv.cfg', {}); if (o && o.durMin && !o.dur) { cfg.dur = 't5'; cfg.sym = '1HZ10V'; cfg.barrier = 0; cfg.payout = 811; cfg.granT = 5; store.set('rv.sigs', []); } })();
+if (!cfg.pat) cfg.pat = 'pat_81e228fedf8f6b5d7f98dab6dda748a1f6821f5129f9aa268b52a2c9b856c667';
+const TR = {bar: null, key: ''};
+if (!store.get('rv.cfg', {}).v2) { cfg.thr = 7; cfg.v2 = 1; store.set('rv.cfg', cfg); }
+const saveCfg = () => store.set('rv.cfg', cfg);
+const isCT = () => cfg.cmode === 't', tickSec = () => /^1HZ/.test(cfg.sym) ? 1 : 2, durTicks = () => isTk() ? durN() : Math.max(1, Math.round(durN() * 60 / tickSec())), durSec = () => isTk() ? durN() * tickSec() : durN() * 60;
+const isTk = () => cfg.dur[0] === 't', durN = () => +cfg.dur.slice(1) || 5, durLabel = () => isTk() ? durN() + ' ticks' : durN() + ' min';
+const MV = () => Math.max(1, durN() - 1); // nombre de pas de prix entre l'entrée (1er tick) et la sortie
+const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
+const zOf = p => { let lo = 0, hi = 8; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; (1 - Phi(m) > p) ? lo = m : hi = m; } return (lo + hi) / 2; };
+function sigTick() { const a = S.ticks, n = Math.min(a.length - 1, 300); if (n < 20) return NaN; let s2 = 0; for (let i = a.length - n; i < a.length; i++) s2 += (a[i] - a[i - 1]) ** 2; return Math.sqrt(s2 / n); }
+function autoBar() { const sg = sigTick(); if (isNaN(sg)) return NaN; const p = 1 / (1 + cfg.payout / 100); return zOf(p) * sg * Math.sqrt(MV()); }
+const barr = () => { if (cfg.barrier > 0) return cfg.barrier; if (TR.bar && TR.key === cfg.sym + cfg.dur) return TR.bar; const b = autoBar(); return isNaN(b) ? 0.3 : b; };
+
+/* ---------------- indicateurs ---------------- */
+const NaNs = n => Array(n).fill(NaN);
+function sma(a, n) { const o = NaNs(a.length); let s = 0, k = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; }
+function rsi(c, n = 14) { const o = NaNs(c.length); if (c.length <= n) return o; let g = 0, l = 0; for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; } g /= n; l /= n; o[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = n + 1; i < c.length; i++) { const d = c[i] - c[i - 1]; g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } return o; }
+function adx(h, l, c, n = 14) { const N = c.length, pdi = NaNs(N), mdi = NaNs(N), ax = NaNs(N), atr = NaNs(N); if (N <= 2 * n) return {pdi, mdi, adx: ax, atr};
+  const tr = [0], pm = [0], mm = [0];
+  for (let i = 1; i < N; i++) { const up = h[i] - h[i - 1], dn = l[i - 1] - l[i]; pm.push(up > dn && up > 0 ? up : 0); mm.push(dn > up && dn > 0 ? dn : 0); tr.push(Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]))); }
+  let sT = 0, sP = 0, sM = 0; for (let i = 1; i <= n; i++) { sT += tr[i]; sP += pm[i]; sM += mm[i]; }
+  const dx = NaNs(N), put = i => { pdi[i] = 100 * sP / sT; mdi[i] = 100 * sM / sT; atr[i] = sT / n; const s = pdi[i] + mdi[i]; dx[i] = s === 0 ? 0 : 100 * Math.abs(pdi[i] - mdi[i]) / s; };
+  put(n); for (let i = n + 1; i < N; i++) { sT = sT - sT / n + tr[i]; sP = sP - sP / n + pm[i]; sM = sM - sM / n + mm[i]; put(i); }
+  let a = 0; for (let i = n; i < 2 * n; i++) a += dx[i]; a /= n; ax[2 * n - 1] = a; for (let i = 2 * n; i < N; i++) { a = (a * (n - 1) + dx[i]) / n; ax[i] = a; }
+  return {pdi, mdi, adx: ax, atr}; }
+function boll(c, n = 20, k = 2) { const mid = sma(c, n), up = NaNs(c.length), lo = NaNs(c.length), bw = NaNs(c.length);
+  for (let i = n - 1; i < c.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += (c[j] - mid[i]) ** 2; const sd = Math.sqrt(s / n); up[i] = mid[i] + k * sd; lo[i] = mid[i] - k * sd; bw[i] = mid[i] ? (up[i] - lo[i]) / mid[i] : 0; } return {mid, up, lo, bw}; }
+function stoch(h, l, c, n = 14, s1 = 3, s2 = 3) { const raw = NaNs(c.length); for (let i = n - 1; i < c.length; i++) { let hh = -Infinity, ll = Infinity; for (let j = i - n + 1; j <= i; j++) { hh = Math.max(hh, h[j]); ll = Math.min(ll, l[j]); } raw[i] = hh === ll ? 50 : 100 * (c[i] - ll) / (hh - ll); }
+  const sm = a => { const o = NaNs(a.length); for (let i = 0; i < a.length; i++) { if (i >= s1 - 1) { let s = 0, ok = true; for (let j = i - s1 + 1; j <= i; j++) { if (isNaN(a[j])) ok = false; s += a[j]; } if (ok) o[i] = s / s1; } } return o; };
+  const K = sm(raw), D = (() => { const o = NaNs(K.length); for (let i = 0; i < K.length; i++) if (i >= s2 - 1) { let s = 0, ok = true; for (let j = i - s2 + 1; j <= i; j++) { if (isNaN(K[j])) ok = false; s += K[j]; } if (ok) o[i] = s / s2; } return o; })(); return {k: K, d: D}; }
+const mom = (c, n = 10) => c.map((v, i) => i >= n ? v - c[i - n] : NaN);
+function compute(cd) { const o = cd.map(x => x.o), h = cd.map(x => x.h), l = cd.map(x => x.l), c = cd.map(x => x.c); const A = adx(h, l, c), B = boll(c), S = stoch(h, l, c); return {o, h, l, c, ...A, bb: B, rsi: rsi(c), sto: S, mom: mom(c)}; }
+
+/* ---------------- scoring ---------------- */
+const CRIT = ['ADX favorable', 'Bollinger en expansion', 'Momentum confirmé', 'RSI favorable', 'Stochastic favorable', 'Mouvement confirmé par les ticks'];
+const PTS = [2, 2, 2, 1, 1, 2];
+function tickStats(ticks) { const n = ticks.length; if (n < 25) return null; const d = []; for (let i = 1; i < n; i++) d.push(ticks[i] - ticks[i - 1]);
+  const last = d.slice(-20); let up = 0, dn = 0; last.forEach(x => { if (x > 0) up++; else if (x < 0) dn++; }); const net = ticks[n - 1] - ticks[n - 21];
+  const ab = a => a.reduce((s, x) => s + Math.abs(x), 0) / (a.length || 1); const sp = ab(d.slice(-10)), avg = ab(d.slice(-120));
+  return {upR: up / Math.max(1, up + dn), net, speed: avg ? sp / avg : 1, n}; }
+function score(I, i, tk, proxy) { // tk: stats des ticks (live) ; proxy: true -> bougies
+  const e = {H: [0, 0, 0, 0, 0, 0], L: [0, 0, 0, 0, 0, 0], v: []};
+  const a = I.adx[i], pd = I.pdi[i], md = I.mdi[i], ok = a >= cfg.adxMin && a >= I.adx[i - 2] * 0.97;
+  if (ok && pd > md) e.H[0] = 1; if (ok && md > pd) e.L[0] = 1; e.v[0] = `ADX ${f1(a)} · +DI ${f1(pd)} / −DI ${f1(md)}`;
+  const ex = I.bb.bw[i] > I.bb.bw[i - 3], cl = I.c[i], mid = I.bb.mid[i];
+  if (ex && cl > mid) e.H[1] = 1; if (ex && cl < mid) e.L[1] = 1; e.v[1] = `Largeur ${(I.bb.bw[i] * 100).toFixed(3)} % ${ex ? '↗ en expansion' : '→ stable/rétrécit'}`;
+  const m = I.mom[i], mp = I.mom[i - 1];
+  if (m > 0 && m >= mp) e.H[2] = 1; if (m < 0 && m <= mp) e.L[2] = 1; e.v[2] = `Momentum ${m >= 0 ? '+' : ''}${m.toFixed(2)} ${m >= mp ? '↗' : '↘'}`;
+  const r = I.rsi[i]; if (r >= 50 && r < 70) e.H[3] = 1; if (r > 30 && r <= 50) e.L[3] = 1; e.v[3] = `RSI ${f1(r)}`;
+  const k = I.sto.k[i], d = I.sto.d[i]; if (k > d && k < 80) e.H[4] = 1; if (k < d && k > 20) e.L[4] = 1; e.v[4] = `%K ${f1(k)} / %D ${f1(d)}`;
+  if (proxy) { const c = I.c; if (c[i] > c[i - 1] && c[i - 1] > c[i - 2]) e.H[5] = 1; if (c[i] < c[i - 1] && c[i - 1] < c[i - 2]) e.L[5] = 1; e.v[5] = 'dernières bougies'; }
+  else if (tk) { const calm = tk.speed <= 2.5; if (calm && tk.upR >= 0.6 && tk.net > 0) e.H[5] = 1; if (calm && tk.upR <= 0.4 && tk.net < 0) e.L[5] = 1; e.v[5] = `${Math.round(tk.upR * 100)} % de ticks haussiers · vitesse ×${tk.speed.toFixed(1)}`; }
+  else e.v[5] = 'en attente de ticks…';
+  e.sH = e.H.reduce((s, x, j) => s + x * PTS[j], 0); e.sL = e.L.reduce((s, x, j) => s + x * PTS[j], 0); return e; }
+function protect(I, i, tk) { const o = protect0(I, i, tk); [0, 2].forEach(k => { if (o[k]) { o[k].info = true; o[k].t += ' (info — ne bloque pas)'; } }); return o; }
+function protect0(I, i, tk) { const out = [], atr = I.atr[i], rng = I.h[i] - I.l[i];
+  const dirOk = I.adx[i] >= cfg.adxMin; out.push({ok: dirOk, t: 'Marché avec une direction', d: `ADX ${f1(I.adx[i])} (minimum ${cfg.adxMin}) — ${dirOk ? 'tendance présente' : 'marché sans direction, on évite'}`});
+  const calm = rng <= 3 * atr && (!tk || tk.speed <= 3); out.push({ok: calm, t: 'Mouvement pas anormalement brusque', d: `bougie ${f2(rng)} pts vs ATR ${f2(atr)}${tk ? ` · ticks ×${tk.speed.toFixed(1)}` : ''}`});
+  if (isTk()) { const sg = sigTick(), ex = sg * Math.sqrt(MV()), B = barr(), p0 = isNaN(ex) ? NaN : 1 - Phi(B / ex), be = 1 / (1 + cfg.payout / 100), pot = !isNaN(p0) && p0 >= be * 0.75; out.push({ok: pot, t: 'Le potentiel justifie le coût', d: `mouvement typique ≈ ${f2(ex)} pt sur ${durLabel()} · barrière ${f2(B)} · chance « de base » ${isNaN(p0) ? '–' : (p0 * 100).toFixed(1)} % vs seuil ${(be * 100).toFixed(1)} %`}); return out; }
+  const exp = atr * Math.sqrt(durN() * 60 / cfg.gran), pot = exp >= 2 * barr(); out.push({ok: pot, t: 'Le potentiel justifie le coût', d: `mouvement attendu ≈ ${f2(exp)} pts sur ${durN()} min vs barrière ${barr()} pt (il faut ≥ 2×)`}); return out; }
+const f1 = x => isNaN(x) ? '–' : x.toFixed(1), f2 = x => isNaN(x) ? '–' : x.toFixed(2);
+
+/* ---------------- état ---------------- */
+const S = {cd: [], ticks: [], tc: 0, pip: 2, I: null, last: null, pending: [], sigs: store.get('rv.sigs', []), cur: null, lastDir: null, lastSigT: 0, raf: 0, demo: false, bt: null};
+const fmtP = x => x == null ? '—' : x.toFixed(S.pip);
+
+/* ---------------- flux ---------------- */
+class Feed {
+  constructor() { this.ws = null; this.rid = 0; this.cb = new Map(); this.try = 0; this.timer = 0; this.alive = false; this.gen = 0; this.sim = null; }
+  status(t, k) { $('#st').textContent = t; $('#dot').className = 'dot ' + (k || ''); }
+  async url(kind) {
+    if (kind === 'public') return cfg.endpoint;
+    if (kind === 'legacy') return 'wss://ws.derivws.com/websockets/v3?app_id=' + encodeURIComponent(cfg.appId) + '&l=FR';
+    if (!cfg.pat || !cfg.appId) throw new Error('App ID et jeton PAT requis');
+    const H = {Authorization: 'Bearer ' + cfg.pat, 'Deriv-App-ID': cfg.appId}, base = 'https://api.derivws.com/trading/v1/options/accounts';
+    const r = await fetch(base, {headers: H}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('jeton/App ID refusé (' + r.status + ')');
+    const acc = (j.data || []).find(a => a.account_type === 'demo' && a.status !== 'inactive') || (j.data || [])[0]; if (!acc) throw new Error('aucun compte trouvé');
+    const r2 = await fetch(base + '/' + encodeURIComponent(acc.account_id) + '/otp', {method: 'POST', headers: H}); const j2 = await r2.json().catch(() => ({}));
+    if (!r2.ok || !(j2.data && j2.data.url)) throw new Error('OTP refusé (' + r2.status + ')'); return j2.data.url;
+  }
+  order() { const f = cfg.feed; const o = [f]; ['public', 'legacy'].forEach(k => { if (!o.includes(k)) o.push(k); }); return o; }
+  stop() { this.gen++; clearTimeout(this.timer); clearInterval(this.ping); if (this.ws) { try { this.ws.onclose = null; this.ws.close(); } catch (e) {} this.ws = null; } if (this.sim) { clearInterval(this.sim); this.sim = null; } }
+  async start() {
+    this.stop(); const g = this.gen; S.cd = []; S.ticks = []; S.I = null; S.demo = false; setBanner('');
+    this.status('Connexion…', ''); const kinds = this.order(); let lastErr = '';
+    for (const k of kinds) {
+      if (g !== this.gen) return;
+      try { const u = await this.url(k); await this.open(u, g); this.kind = k; this.status('En direct · ' + (k === 'public' ? 'flux public' : k === 'auth' ? 'compte démo' : 'ancienne API'), 'on'); return; }
+      catch (e) { lastErr = (k === 'public' ? 'flux public' : k === 'auth' ? 'PAT' : 'ancienne API') + ' : ' + (e.message || e); }
+    }
+    if (g !== this.gen) return; this.status('Hors ligne', 'off');
+    setBanner('Impossible de joindre Deriv (' + lastErr + '). Vérifiez votre connexion ou essayez le <b>mode démo (simulé)</b> dans les réglages. Nouvelle tentative automatique…'); this.timer = setTimeout(() => this.start(), 8000);
+  }
+  open(url, g) {
+    return new Promise((res, rej) => {
+      let done = false, ws; const fail = m => { if (!done) { done = true; try { if (ws) { ws.onclose = null; ws.close(); } } catch (e) {} rej(new Error(m)); } };
+      try { ws = new WebSocket(url); } catch (e) { return fail('adresse invalide'); }
+      const to = setTimeout(() => fail('délai dépassé'), 12000);
+      ws.onerror = () => fail('connexion refusée'); ws.onclose = () => { if (!done) fail('fermée'); else if (g === this.gen) { this.status('Reconnexion…', ''); this.timer = setTimeout(() => this.start(), 2500); } };
+      ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this.msg(m); };
+      ws.onopen = async () => { this.ws = ws;
+        try { if (isCT()) { const t = await this.req({ticks_history: cfg.sym, end: 'latest', count: 5000, style: 'ticks', subscribe: 1}, 15000); this.onHist(t); clearTimeout(to); done = true; clearInterval(this.ping); this.ping = setInterval(() => this.ws && this.ws.readyState === 1 && this.ws.send(JSON.stringify({ping: 1})), 25000); return res(); }
+          const h = await this.req({ticks_history: cfg.sym, end: 'latest', count: 300, style: 'candles', granularity: cfg.gran}, 10000); this.onCandles(h);
+          this.req({ticks_history: cfg.sym, end: 'latest', count: 150, style: 'ticks', subscribe: 1}, 10000).then(t => this.onHist(t)).catch(() => {}); // les ticks suivants arrivent via msg()
+          clearTimeout(to); done = true; clearInterval(this.ping); this.ping = setInterval(() => this.ws && this.ws.readyState === 1 && this.ws.send(JSON.stringify({ping: 1})), 25000); setTimeout(() => { if (!S.lastTickT || Date.now() - S.lastTickT > 7000) this.ws && this.ws.readyState === 1 && this.ws.send(JSON.stringify({ticks: cfg.sym, subscribe: 1})); }, 6000); res(); }
+        catch (e) { clearTimeout(to); fail(e.message); } };
+    });
+  }
+  req(o, ms) { return new Promise((res, rej) => { const id = ++this.rid; o.req_id = id; const t = setTimeout(() => { this.cb.delete(id); rej(new Error('pas de réponse')); }, ms || 8000); this.cb.set(id, m => { clearTimeout(t); m.error ? rej(new Error((m.error.message || m.error.code) + '')) : res(m); }); this.ws.send(JSON.stringify(o)); }); }
+  msg(m) { if (m.req_id && this.cb.has(m.req_id)) { const f = this.cb.get(m.req_id); if (m.msg_type !== 'tick') this.cb.delete(m.req_id); f(m); if (m.msg_type !== 'tick') return; }
+    if (m.error) return; if (m.tick && m.tick.quote != null) onTick(Number(m.tick.quote), Number(m.tick.epoch)); }
+  onCandles(m) { const a = m.candles; if (!a || !a.length) throw new Error('pas de bougies reçues'); if (m.pip_size != null) S.pip = m.pip_size; S.cd = a.map(x => ({t: Number(x.epoch), o: +x.open, h: +x.high, l: +x.low, c: +x.close})); refresh(true); }
+  onHist(m) { const p = m.history && m.history.prices; if (m.pip_size != null) S.pip = m.pip_size; if (p && p.length) { S.ticks = p.map(Number); S.tc = S.ticks.length; S.last = S.ticks[S.ticks.length - 1]; S.lastTickT = Date.now(); if (isCT()) { if (S.ticks.length < 200) throw new Error('pas assez de ticks'); buildTk(); refresh(true); } else refresh(); } }
+  startDemo() { this.stop(); S.demo = true; S.cd = []; S.ticks = []; setBanner('<b>MODE DÉMO — données SIMULÉES</b> : ce n’est pas le vrai marché. Sert seulement à voir comment l’outil réagit.'); this.status('Démo (simulé)', ''); S.pip = 2; S.tc = 0;
+    let p = 1000, t = Math.floor(Date.now() / 1000) - 300 * cfg.gran, drift = 0; const step = () => { drift = drift * 0.97 + (Math.random() - 0.5) * 0.02; p += drift + (Math.random() - 0.5) * 0.3; return p; };
+    if (isCT()) { for (let i = 0; i < 3000; i++) S.ticks.push(step()); S.tc = S.ticks.length; S.last = p; buildTk(); refresh(true); } else { for (let i = 0; i < 300; i++) { const o = p; let h = o, l = o; for (let k = 0; k < cfg.gran / 2; k++) { const q = step(); h = Math.max(h, q); l = Math.min(l, q); } S.cd.push({t, o, h, l, c: p}); t += cfg.gran; }
+    for (let i = 0; i < 150; i++) S.ticks.push(step()); S.tc = 150; refresh(true); }
+    this.sim = setInterval(() => onTick(step(), Math.floor(Date.now() / 1000)), 700); }
+}
+const feed = new Feed();
+function buildTk() { const G = cfg.granT, T = S.ticks, n = T.length, abs0 = S.tc - n, out = []; let j0 = Math.max(0, n - 320 * G); let cur = null;
+  for (let j = j0; j < n; j++) { const id = Math.floor((abs0 + j) / G), q = T[j]; if (!cur || cur.t !== id) { cur = {t: id, o: q, h: q, l: q, c: q, e: j}; out.push(cur); } else { cur.h = Math.max(cur.h, q); cur.l = Math.min(cur.l, q); cur.c = q; cur.e = j; } }
+  if (out.length && out[0].e - j0 + 1 < G) out.shift(); S.cd = out; }
+function onTick(q, ep) { S.lastTickT = Date.now(); S.ticks.push(q); S.tc++; const mx = isCT() ? 6000 : 400; if (S.ticks.length > mx) S.ticks.shift();
+  if (isCT()) { const prev = S.last; S.last = q; S.dir = prev == null ? 0 : q > prev ? 1 : q < prev ? -1 : S.dir; buildTk(); S.newCandle = true; refresh(); return; } const prev = S.last; S.last = q; S.dir = prev == null ? 0 : q > prev ? 1 : q < prev ? -1 : S.dir;
+  const g = cfg.gran, b = Math.floor(ep / g) * g, L = S.cd[S.cd.length - 1];
+  if (L) { if (b <= L.t) { L.c = q; L.h = Math.max(L.h, q); L.l = Math.min(L.l, q); } else { S.cd.push({t: b, o: q, h: q, l: q, c: q}); if (S.cd.length > 500) S.cd.shift(); S.newCandle = true; } }
+  refresh(); }
+
+
+/* ---------------- trading (compte démo) ---------------- */
+const Trader = {
+  ws: null, rid: 0, cb: new Map(), ready: false, busy: false, cur: '', gen: 0, pnl: 0, n: 0, w: 0, cal: false, retry: 0, timer: 0,
+  st(t, k) { $('#trst').textContent = t; $('#trdot').className = 'dot ' + (k || ''); },
+  info(h) { $('#trinfo').innerHTML = h; },
+  stats() { $('#tN').textContent = this.n; $('#tW').textContent = this.w; const e = $('#tP'); e.textContent = (this.pnl >= 0 ? '+' : '') + this.pnl.toFixed(2); e.className = this.pnl > 0 ? 'y' : this.pnl < 0 ? 'r' : ''; },
+  send(o, stream, ms) { return new Promise((res, rej) => { if (!this.ws || this.ws.readyState !== 1) return rej(new Error('connexion de trading fermée')); const id = ++this.rid; o.req_id = id; const t = setTimeout(() => { this.cb.delete(id); rej(new Error('Deriv ne répond pas')); }, ms || 10000); let first = true;
+    this.cb.set(id, m => { if (m.error) { clearTimeout(t); this.cb.delete(id); const er = new Error((m.error.message || m.error.code) + (m.error.code ? ' [' + m.error.code + ']' : '')); er.code = m.error.code; return first ? (first = false, rej(er)) : null; } if (first) { first = false; clearTimeout(t); res(m); } if (stream) stream(m); else this.cb.delete(id); }); this.ws.send(JSON.stringify(o)); }); },
+  async getUrl() { if (!cfg.pat || !cfg.appId) throw new Error('App ID et jeton PAT requis'); const H = {Authorization: 'Bearer ' + cfg.pat, 'Deriv-App-ID': cfg.appId}, base = 'https://api.derivws.com/trading/v1/options/accounts';
+    const r = await fetch(base, {headers: H}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('jeton ou App ID refusé (' + r.status + ')');
+    const acc = (j.data || []).find(a => a.account_type === 'demo' && a.status !== 'inactive'); if (!acc) throw new Error('aucun compte DÉMO trouvé (le trading auto est réservé au démo)');
+    this.cur = acc.currency || 'USD'; this.acct = acc.account_id; const r2 = await fetch(base + '/' + encodeURIComponent(acc.account_id) + '/otp', {method: 'POST', headers: H}); const j2 = await r2.json().catch(() => ({}));
+    if (!r2.ok || !(j2.data && j2.data.url)) throw new Error('OTP refusé (' + r2.status + ')'); return j2.data.url; },
+  async start() { this.stop(); const g = this.gen; this.starting = true; setTimeout(() => { if (g === this.gen) this.starting = false; }, 20000); keepAwake(); this.st('Connexion…', ''); cfg.auto = true; saveCfg(); $('#trgo').textContent = '■ Arrêter le trading auto';
+    try { const url = await this.getUrl(); if (g !== this.gen) return; await new Promise((res, rej) => { let ok = false; const ws = new WebSocket(url); this.ws = ws; const to = setTimeout(() => { if (!ok) { try { ws.close(); } catch (e) {} rej(new Error('délai dépassé')); } }, 12000);
+        ws.onopen = () => { ok = true; clearTimeout(to); res(); }; ws.onerror = () => { if (!ok) { clearTimeout(to); rej(new Error('connexion refusée')); } };
+        ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const f = this.cb.get(m.req_id); if (f) f(m); };
+        ws.onclose = () => { this.ready = false; if (g === this.gen && cfg.auto) { this.st('Reconnexion…', ''); this.timer = setTimeout(() => this.start(), 4000); } }; });
+      if (g !== this.gen) return; this.send({balance: 1, subscribe: 1}, m => { if (m.balance) this.bal = Number(m.balance.balance); }).catch(() => {});
+      this.ping = setInterval(() => this.ws && this.ws.readyState === 1 && this.ws.send(JSON.stringify({ping: 1})), 25000);
+      await this.calibrate(); if (g !== this.gen) return; this.ready = true; this.starting = false; this.retry = 0; this.st('Actif · démo', 'on');
+    } catch (e) { if (g !== this.gen) return; this.starting = false; this.st('Erreur', 'off'); this.info('⚠️ ' + e.message + (this.retry < 3 ? ' — nouvel essai…' : '')); if (this.retry++ < 3) this.timer = setTimeout(() => cfg.auto && this.start(), 6000); } },
+  stop(manual) { this.gen++; clearTimeout(this.timer); clearInterval(this.ping); this.ready = false; this.busy = false; if (this.ws) { try { this.ws.onclose = null; this.ws.close(); } catch (e) {} this.ws = null; } this.cb.clear(); if (manual) { cfg.auto = false; saveCfg(); $('#trgo').textContent = '▶ Activer le trading auto'; this.st('Arrêté', ''); } },
+  prop(dir, b, stake) { const pip = S.pip != null ? S.pip : 3, bs = (dir === 'H' ? '+' : '-') + b.toFixed(pip), q = {proposal: 1, underlying_symbol: cfg.sym, contract_type: dir === 'H' ? 'HIGHER' : 'LOWER', currency: this.cur || 'USD', duration: durN(), duration_unit: isTk() ? 't' : 'm', amount: stake, basis: 'stake', barrier: bs}; return this.send(q).then(m => m.proposal).catch(e => { e.message += ' — requête : ' + JSON.stringify(q); throw e; }); },
+  async calibrate() { const stake = cfg.stake, want = cfg.tgt * stake; this.cal = true; this.st('Calibrage…', '');
+    try { let lo = 0, hi = null, b = barr(), best = null; if (!(b > 0)) b = 0.3;
+      for (let k = 0; k < 9; k++) { const pr = await this.prop('H', b, stake), pay = Number(pr.payout); best = {b, pay}; if (Math.abs(pay - want) / want < 0.02) break; if (pay < want) { lo = b; b = hi ? (b + hi) / 2 : b * 1.8; } else { hi = b; b = (lo + b) / 2 || b / 2; } }
+      TR.bar = best.b; TR.key = cfg.sym + cfg.dur; cfg.payout = Math.round((best.pay / stake - 1) * 1000) / 10; S.bt = null; refresh(true);
+      let lowTxt = ''; if (cfg.both) { try { const pl = await this.prop('L', best.b, stake); lowTxt = ` Contrat Lower vérifié : paiement ${Number(pl.payout).toFixed(2)} $.`; } catch (e) { lowTxt = ` ⚠️ Deriv refuse le contrat LOWER : ${e.message.slice(0, 160)}`; } }
+      this.info(`Barrière trouvée auprès de Deriv : <b>±${best.b.toFixed(S.pip != null ? S.pip : 3)}</b> → paiement <b>${best.pay.toFixed(2)} $</b> pour ${stake} $ (gain net ${(best.pay - stake).toFixed(2)} $).${lowTxt}`); }
+    finally { this.cal = false; } },
+  async trade(s) { if (!this.ready || this.busy || this.cal) { s.tr = 'skip'; s.res = 'exp'; return; } if (TR.key !== cfg.sym + cfg.dur) { try { await this.calibrate(); } catch (e) { s.res = 'err'; s.err = e.message; return; } }
+    this.busy = true; s.tr = 'open'; const stake = cfg.stake; s.bar = TR.bar; const legs = cfg.both ? ['H', 'L'] : [s.dir]; s.profit = 0; s.done = 0; s.stake = 0;
+    try { const props = await Promise.all(legs.map(d => this.prop(d, TR.bar, stake))); props.forEach(pr => { if (Number(pr.ask_price) > stake * 1.02 + 0.01) throw new Error('prix demandé ' + pr.ask_price + ' > mise ' + stake); });
+      const rs = await Promise.allSettled(props.map(pr => this.send({buy: pr.id, price: Number(pr.ask_price)}))), ok = rs.filter(r => r.status === 'fulfilled');
+      if (!ok.length) throw rs[0].reason; if (ok.length < legs.length) s.err = 'une seule position ouverte : ' + (rs.find(r => r.status === 'rejected').reason.message || '').slice(0, 80);
+      clearTimeout(this.wd); this.wd = setTimeout(() => { if (this.busy && s.tr === 'open') { this.busy = false; s.res = s.res || 'err'; s.err = (s.err ? s.err + ' · ' : '') + 'résultat non reçu de Deriv (vérifiez l’historique Deriv)'; renderSigs(); } }, (durSec() + 60) * 1000);
+      s.bought = ok.length; s.cid = ok.map(r => r.value.buy.contract_id).join('+'); s.stake = ok.reduce((a, r) => a + Number(r.value.buy.buy_price), 0); renderSigs();
+      ok.forEach(r => { const id = r.value.buy.contract_id, st = {sold: false};
+        this.send({proposal_open_contract: 1, contract_id: id, subscribe: 1}, m => { const c = m.proposal_open_contract; if (!c || !c.is_sold || st.sold) return; st.sold = true;
+          const pf = Number(c.profit); s.profit = Math.round((s.profit + pf) * 100) / 100; s.done++; if (s.price == null || s.done === 1) { s.price = Number(c.entry_tick != null ? c.entry_tick : c.entry_spot); s.exit = Number(c.exit_tick != null ? c.exit_tick : c.sell_spot != null ? c.sell_spot : c.exit_spot); }
+          if (s.done >= s.bought) { s.res = s.profit > 0 ? 'win' : 'loss'; s.tr = 'done'; this.n++; if (s.profit > 0) this.w++; this.pnl = Math.round((this.pnl + s.profit) * 100) / 100; this.busy = false; this.stats(); store.set('rv.sigs', S.sigs);
+            if (cfg.maxLoss > 0 && this.pnl <= -cfg.maxLoss) { this.stop(true); this.info('⛔ Arrêt automatique : perte de ' + (-this.pnl).toFixed(2) + ' $ atteinte.'); } }
+          renderSigs(); }).catch(e => { s.err = e.message; st.sold = true; s.done++; if (s.done >= s.bought) { s.res = 'err'; this.busy = false; } renderSigs(); }); });
+    } catch (e) { s.res = 'err'; s.err = e.message; this.busy = false; this.info('⚠️ Achat refusé : ' + e.message); renderSigs(); } },
+  reset() { TR.bar = null; TR.key = ''; if (this.ready) this.calibrate().catch(e => this.info('⚠️ ' + e.message)); }
+};
+
+/* ---------------- rendu ---------------- */
+function refresh(full) { if (S.raf) return; S.raf = requestAnimationFrame(() => { S.raf = 0; analyse(full || S.newCandle); S.newCandle = false; }); }
+function setBanner(h) { const b = $('#banner'); b.hidden = !h; b.innerHTML = h || ''; }
+function analyse(full) {
+  if (S.cd.length < 60) { return; }
+  const I = compute(S.cd), i = I.c.length - 1; S.I = I; const tk = tickStats(S.ticks); const e = score(I, i, tk, false), P = protect(I, i, tk); S.cur = {e, P, tk};
+  const allOk = P.every(x => x.ok || x.info), best = e.sH > e.sL ? 'H' : 'L', top = Math.max(e.sH, e.sL), gap = Math.abs(e.sH - e.sL);
+  const sig = allOk && top >= cfg.thr && gap >= 1 ? best : null;
+  setRing('H', e.sH, sig === 'H'); setRing('L', e.sL, sig === 'L');
+  const v = $('#verdict'); const p = $('#price'); p.textContent = fmtP(S.last != null ? S.last : I.c[i]); p.className = 'p ' + (S.dir > 0 ? 'u' : S.dir < 0 ? 'd' : '');
+  const sy = SYMS.find(x => x[0] === cfg.sym); $('#symname').textContent = sy ? sy[1] : cfg.sym; $('#tickinfo').textContent = tk ? `${Math.round(tk.upR * 100)} % ticks ▲ (20 derniers)` : '—'; $('#clock').textContent = new Date().toLocaleTimeString('fr-FR');
+  if (sig) { v.className = 'verdict ' + (sig === 'H' ? 'up' : 'dn'); v.innerHTML = `${sig === 'H' ? '▲ ENTRER HIGHER' : '▼ ENTRER LOWER'} · ${top * 10} %<small>Contrat ${durLabel()} · barrière ${sig === 'H' ? '+' : '−'}${f2(barr())} · score ${top}/10, protections OK</small>`; }
+  else if (!allOk) { v.className = 'verdict block'; v.innerHTML = `⛔ ATTENDRE — entrée bloquée<small>${P.filter(x => !x.ok && !x.info).map(x => x.t).join(' · ')}</small>`; }
+  else { v.className = 'verdict wait'; v.innerHTML = `⏳ ATTENDRE<small>Meilleur score ${top}/10 (${best === 'H' ? 'Higher' : 'Lower'}) — il faut ${cfg.thr}/10 (${cfg.thr * 10} %)</small>`; }
+  $('#crit').innerHTML = CRIT.map((n, j) => `<tr><td>${n}<div class="sub">${e.v[j]}</div></td><td class="n ${e.H[j] ? 'y' : 'x'}">${e.H[j] ? '+' + PTS[j] : '·'}</td><td class="n ${e.L[j] ? 'r' : 'x'}">${e.L[j] ? '+' + PTS[j] : '·'}</td></tr>`).join('') + `<tr class="tot"><td>Total</td><td class="n y">${e.sH}</td><td class="n r">${e.sL}</td></tr>`;
+  $('#prot').innerHTML = P.map(x => `<div class="prot"><span class="ic ${x.ok ? 'ok' : 'ko'}">${x.ok ? '✓' : '✕'}</span><div><b>${x.t}</b><div class="sub">${x.d}</div></div></div>`).join('');
+  trackSignal(sig, top, e);
+  if (full || !S.bt) backtest(I); drawChart(I); judge();
+}
+function setRing(k, s, on) { const pct = s * 10; $('#f' + k).setAttribute('stroke-dasharray', `${(pct / 100 * 326.7).toFixed(1)} 327`); $('#p' + k).textContent = pct; $('#s' + k).textContent = s + ' / 10 pts'; $('#r' + k).classList.toggle('sig', on); }
+
+/* ---------------- test historique ---------------- */
+function backtest(I) { const tkm = isCT(), DT = durTicks(), D = tkm ? 0 : Math.max(1, Math.round(durSec() / cfg.gran)), n = I.c.length; let N = 0, W = 0, skip = 0; S.btSigs = []; const B = barr();
+  for (let i = 60; i < n - 1; i++) { if (i < skip) continue;
+    let tk = null; if (tkm) { const e0 = S.cd[i].e; if (e0 + DT >= S.ticks.length) break; tk = tickStats(S.ticks.slice(Math.max(0, e0 - 130), e0 + 1)); } else if (i >= n - D) break;
+    const e = score(I, i, tk, !tkm), P = protect(I, i, tk); const top = Math.max(e.sH, e.sL), gap = Math.abs(e.sH - e.sL); if (!P.every(x => x.ok || x.info) || top < cfg.thr || gap < 1) continue;
+    const dir = e.sH > e.sL ? 'H' : 'L'; let a, b, nx; if (tkm) { const e0 = S.cd[i].e; a = S.ticks[e0 + 1]; b = S.ticks[e0 + DT]; nx = S.cd.findIndex(c => c.e >= e0 + DT); if (nx < 0) nx = n; } else { a = I.c[i]; b = I.c[i + D]; nx = i + D; }
+    const win = dir === 'H' ? b > a + B : b < a - B; N++; if (win) W++; S.btSigs.push({i, dir, win}); skip = nx; }
+  S.bt = {N, W}; const rate = N ? W / N * 100 : NaN, be = 100 / (1 + cfg.payout / 100), pnl = N ? (W * cfg.payout / 100 - (N - W)) : 0;
+  $('#bN').textContent = N; $('#bW').textContent = N ? W : '–'; $('#bR').textContent = N ? rate.toFixed(0) + ' %' : '–';
+  const span = tkm ? `${S.ticks.length} derniers ticks` : `${n} dernières bougies (${(n * cfg.gran / 3600).toFixed(1)} h)`;
+  $('#bNote').innerHTML = N ? `Sur les ${span}, barrière ${f2(B)}${cfg.barrier > 0 ? '' : ' (auto)'}. Avec un gain net de ${cfg.payout} %, il faut au moins <b>${be.toFixed(1)} %</b> de réussite pour ne pas perdre. Résultat simulé pour 1 $ par trade : <b>${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} $</b>. ${N < 15 ? '<b>Trop peu de signaux pour conclure.</b>' : rate >= be ? 'Au-dessus du seuil sur cette période — ça ne garantit rien pour la suite.' : 'En dessous du seuil sur cette période : prudence.'}` : 'Aucun signal sur la période récente avec ces réglages.'; }
+
+/* ---------------- signaux live ---------------- */
+function trackSignal(sig, top, e) { if (S.demo) { Trader.ready && 0; } const now = Date.now(), tkm = isTk(), cool = tkm ? durN() : durN() * 60000 / 2, since = tkm ? S.tc - (S.lastSigTc || -1e9) : now - S.lastSigT;
+  if (sig && sig !== S.lastDir && since > cool && S.last != null) { S.lastSigT = now; S.lastSigTc = S.tc; const s = {t: now, dir: sig, price: S.last, score: top, res: null, bar: barr(), mode: tkm ? 't' : 'm', n: durN(), tc0: S.tc}; S.sigs.unshift(s); S.sigs = S.sigs.slice(0, 40); if (cfg.auto && Trader.ready && !S.demo) { s.tr = 'pend'; Trader.trade(s); } store.set('rv.sigs', S.sigs); beep(sig); renderSigs(); }
+  S.lastDir = sig; }
+function judge() { const now = Date.now(); let ch = false; const L = S.ticks.length;
+  S.sigs.forEach(s => { if (s.res != null || s.tr === 'pend' || s.tr === 'open') return; const B = s.bar != null ? s.bar : barr();
+    if (s.mode === 't') { if (s.tc0 == null || S.tc < s.tc0 + s.n) return; const ia = L - 1 - (S.tc - (s.tc0 + 1)), ib = L - 1 - (S.tc - (s.tc0 + s.n)); if (ia < 0) { s.res = 'exp'; ch = true; return; }
+      const a = S.ticks[ia], b = S.ticks[ib]; s.price = a; s.exit = b; s.res = (s.dir === 'H' ? b > a + B : b < a - B) ? 'win' : 'loss'; ch = true; return; }
+    if (s.mode === 'm' && S.last != null && now - s.t >= s.n * 60000) { s.res = (s.dir === 'H' ? S.last > s.price + B : S.last < s.price - B) ? 'win' : 'loss'; s.exit = S.last; ch = true; }
+    else if (!s.mode) { s.res = 'exp'; ch = true; } });
+  if (ch) { store.set('rv.sigs', S.sigs); renderSigs(); } }
+function renderSigs() { const el = $('#sigs'); if (!S.sigs.length) { el.innerHTML = '<div class="sub">Aucun signal pour l’instant.</div>'; return; }
+  const done = S.sigs.filter(s => s.res === 'win' || s.res === 'loss'), pl = S.sigs.filter(s => s.profit != null).reduce((a, s) => a + s.profit, 0), anyP = S.sigs.some(s => s.profit != null), w = done.filter(s => s.res === 'win').length;
+  el.innerHTML = (done.length ? `<div class="sub" style="margin-bottom:6px">Résultats : ${w} gagnés / ${done.length} jugés (${Math.round(w / done.length * 100)} %)${anyP ? ` · profit réel Deriv <b class="${pl >= 0 ? 'y' : 'r'}">${pl >= 0 ? '+' : ''}${pl.toFixed(2)} $</b>` : ''}</div>` : '') + S.sigs.slice(0, 10).map(s => `<div class="sig-row"><div><span class="tag ${s.dir === 'H' ? 'up' : 'dn'}">${s.bought === 2 ? '▲▼ PAIRE (signal ' + (s.dir === 'H' ? 'Higher' : 'Lower') + ')' : s.dir === 'H' ? '▲ HIGHER' : '▼ LOWER'}</span> <span class="sub">${s.score * 10} % · ${new Date(s.t).toLocaleTimeString('fr-FR')}</span></div><div class="sub" style="text-align:right">${s.price.toFixed(S.pip)} → ${s.exit != null ? s.exit.toFixed(S.pip) : '…'}<br><b class="${s.res === 'win' ? 'y' : s.res === 'loss' ? 'r' : ''}">${s.profit != null ? (s.profit >= 0 ? '+' : '') + s.profit.toFixed(2) + ' $ · ' : ''}${s.res === 'win' ? 'gagné' : s.res === 'loss' ? 'perdu' : s.res === 'exp' ? 'non joué' : s.res === 'err' ? 'refusé' : s.tr === 'open' ? 'trade ouvert' : 'en cours'}</b>${s.err ? '<br><span class="sub">' + s.err.slice(0, 90) + '</span>' : ''}</div></div>`).join(''); }
+let actx; function beep(dir) { if (!cfg.sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = dir === 'H' ? 880 : 440; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .5); o.start(); o.stop(actx.currentTime + .5); } catch (e) {} }
+
+/* ---------------- graphique ---------------- */
+function drawChart(I) { const cv = $('#chart'), dpr = Math.min(window.devicePixelRatio || 1, 3), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr; const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), up = cs.getPropertyValue('--up').trim(), dn = cs.getPropertyValue('--dn').trim(), ac = cs.getPropertyValue('--ac').trim(), mut = cs.getPropertyValue('--mut').trim();
+  const n = Math.min(70, I.c.length), s0 = I.c.length - n; let lo = Infinity, hi = -Infinity; for (let i = s0; i < I.c.length; i++) { lo = Math.min(lo, I.l[i], isNaN(I.bb.lo[i]) ? Infinity : I.bb.lo[i]); hi = Math.max(hi, I.h[i], isNaN(I.bb.up[i]) ? -Infinity : I.bb.up[i]); }
+  const pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad; const X = i => 6 + (i - s0 + .5) / n * (W - 12), Y = v => 8 + (hi - v) / (hi - lo) * (H - 16), cw = Math.max(2, (W - 12) / n * .62);
+  x.clearRect(0, 0, W, H);
+  x.beginPath(); for (let i = s0; i < I.c.length; i++) if (!isNaN(I.bb.up[i])) x.lineTo(X(i), Y(I.bb.up[i])); for (let i = I.c.length - 1; i >= s0; i--) if (!isNaN(I.bb.lo[i])) x.lineTo(X(i), Y(I.bb.lo[i])); x.closePath(); const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, ac + '33'); gr.addColorStop(1, ac + '08'); x.fillStyle = gr; x.fill();
+  [I.bb.up, I.bb.lo, I.bb.mid].forEach((a, k) => { x.beginPath(); let st = false; for (let i = s0; i < I.c.length; i++) if (!isNaN(a[i])) { st ? x.lineTo(X(i), Y(a[i])) : x.moveTo(X(i), Y(a[i])); st = true; } x.strokeStyle = k === 2 ? mut : ac; x.globalAlpha = k === 2 ? .6 : .9; x.setLineDash(k === 2 ? [4, 4] : []); x.lineWidth = 1.2; x.stroke(); x.setLineDash([]); x.globalAlpha = 1; });
+  for (let i = s0; i < I.c.length; i++) { const col = I.c[i] >= I.o[i] ? up : dn; x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1.2; x.beginPath(); x.moveTo(X(i), Y(I.h[i])); x.lineTo(X(i), Y(I.l[i])); x.stroke(); const y1 = Y(I.o[i]), y2 = Y(I.c[i]); x.fillRect(X(i) - cw / 2, Math.min(y1, y2), cw, Math.max(1.5, Math.abs(y2 - y1))); }
+  (S.btSigs || []).forEach(s => { if (s.i < s0) return; x.fillStyle = s.dir === 'H' ? up : dn; const px = X(s.i), py = s.dir === 'H' ? Y(I.l[s.i]) + 10 : Y(I.h[s.i]) - 10; x.beginPath(); if (s.dir === 'H') { x.moveTo(px, py - 6); x.lineTo(px - 5, py + 3); x.lineTo(px + 5, py + 3); } else { x.moveTo(px, py + 6); x.lineTo(px - 5, py - 3); x.lineTo(px + 5, py - 3); } x.fill(); });
+  const ly = Y(S.last != null ? S.last : I.c[I.c.length - 1]); x.strokeStyle = S.dir >= 0 ? up : dn; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(0, ly); x.lineTo(W, ly); x.stroke(); x.setLineDash([]); }
+
+/* ---------------- interface ---------------- */
+function applyTheme() { const t = cfg.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.dataset.theme = t; }
+function fillGran() { const g = $('#gran'); g.innerHTML = '<option value="m60">1 min</option><option value="m120">2 min</option><option value="m300">5 min</option><option value="t3">3 ticks</option><option value="t5">5 ticks</option><option value="t10">10 ticks</option><option value="t20">20 ticks</option>'; g.value = isCT() ? 't' + cfg.granT : 'm' + cfg.gran; }
+function fillUI() { $('#sym').innerHTML = SYMS.map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#sym').value = cfg.sym; fillGran(); $('#dur').value = cfg.dur; $('#stake').value = cfg.stake; $('#trmode').value = cfg.both ? '2' : '1'; $('#tgt').value = cfg.tgt; $('#maxloss').value = cfg.maxLoss; $('#feed').value = cfg.feed; $('#endpoint').value = cfg.endpoint; $('#appid').value = cfg.appId; $('#pat').value = cfg.pat; $('#barrier').value = cfg.barrier; $('#adxmin').value = cfg.adxMin; $('#thr').value = cfg.thr; $('#payout').value = cfg.payout; $('#snd').textContent = '🔔 Son : ' + (cfg.sound ? 'oui' : 'non'); }
+const num = (id, d) => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) ? v : d; };
+function onMarketChange() { cfg.sym = $('#sym').value; { const v = $('#gran').value; cfg.cmode = v[0]; if (v[0] === 't') cfg.granT = +v.slice(1); else cfg.gran = +v.slice(1); } saveCfg(); S.bt = null; S.lastDir = null; Trader.reset(); S.demo ? feed.startDemo() : feed.start(); }
+$('#sym').onchange = onMarketChange; $('#gran').onchange = onMarketChange;
+$('#dur').onchange = () => { cfg.dur = $('#dur').value; saveCfg(); S.bt = null; S.lastDir = null; Trader.reset(); refresh(true); };
+$('#theme').onclick = () => { const cur = document.documentElement.dataset.theme; cfg.theme = cur === 'dark' ? 'light' : 'dark'; saveCfg(); applyTheme(); refresh(); };
+$('#snd').onclick = () => { cfg.sound = !cfg.sound; saveCfg(); $('#snd').textContent = '🔔 Son : ' + (cfg.sound ? 'oui' : 'non'); if (cfg.sound) beep('H'); };
+$('#clr').onclick = () => { S.sigs = []; store.set('rv.sigs', []); renderSigs(); };
+$('#save').onclick = () => { cfg.feed = $('#feed').value; cfg.endpoint = $('#endpoint').value.trim() || 'wss://api.derivws.com/trading/v1/options/ws/public'; cfg.appId = $('#appid').value.trim(); cfg.pat = $('#pat').value.trim(); cfg.barrier = Math.max(0, num('#barrier', 0)); cfg.adxMin = num('#adxmin', 18); cfg.thr = Math.min(10, Math.max(1, Math.round(num('#thr', 8)))); cfg.payout = num('#payout', 85); saveCfg(); S.bt = null; S.demo = false; feed.start(); $('#setd').open = false; };
+const commitTr = () => { cfg.pat = $('#pat').value.trim(); cfg.both = $('#trmode').value === '2'; cfg.stake = Math.max(0.35, num('#stake', 1)); cfg.tgt = Math.max(1.1, num('#tgt', 10.11)); cfg.maxLoss = Math.max(0, num('#maxloss', 20)); saveCfg(); };
+$('#trgo').onclick = () => { commitTr(); if (cfg.auto) Trader.stop(true); else { Trader.retry = 0; Trader.pnl = 0; Trader.n = 0; Trader.w = 0; Trader.stats(); Trader.start(); } };
+$('#trcal').onclick = () => { commitTr(); TR.bar = null; if (Trader.ready) Trader.calibrate().catch(e => Trader.info('⚠️ ' + e.message)); else Trader.info('Activez d’abord le trading auto.'); };
+$('#demo').onclick = () => { feed.startDemo(); $('#setd').open = false; };
+let wl = null; const keepAwake = async () => { try { if (cfg.auto && navigator.wakeLock && !document.hidden) wl = await navigator.wakeLock.request('screen'); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!S.demo && (!feed.ws || feed.ws.readyState !== 1)) feed.start(); if (cfg.auto && !Trader.ready && !Trader.cal && !Trader.starting) Trader.start(); keepAwake(); } });
+window.addEventListener('resize', () => S.I && drawChart(S.I));
+applyTheme(); fillUI(); renderSigs(); feed.start(); if (cfg.auto) Trader.start(); else $('#trgo').textContent = '▶ Activer le trading auto'; setInterval(judge, 5000);
+window.__radar = {S, cfg, Trader, TR, buildTk, autoBar, sigTick, backtest, judge, trackSignal, compute, score, adx, rsi, boll, stoch, sma, mom, tickStats, feed, analyse};
+})();
+</script>
+</body>
+</html>
